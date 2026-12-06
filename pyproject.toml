@@ -1,0 +1,17 @@
+[project]
+name = "shopgo-freshmarket"
+version = "1.0.0"
+description = "FreshMarket / ShopGo Grocery & Admin API powered by FastAPI and Supabase"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn>=0.30.0",
+  "pydantic>=2.0.0",
+  "pillow>=10.0.0",
+  "qrcode>=7.4.0",
+  "requests>=2.31.0",
+]
+
+[tool.vercel]
+entrypoint = "backend.main:app"

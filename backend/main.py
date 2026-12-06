@@ -40,13 +40,22 @@ app.include_router(store.router)
 app.include_router(catalog.router)
 app.include_router(orders.router)
 
-os.makedirs(UPLOADS_DIR, exist_ok=True)
-os.makedirs(os.path.join(WEB_DIR, "css"), exist_ok=True)
-os.makedirs(os.path.join(WEB_DIR, "js"), exist_ok=True)
-os.makedirs(os.path.join(WEB_DIR, "icons"), exist_ok=True)
+for _dir in (
+    UPLOADS_DIR,
+    os.path.join(WEB_DIR, "css"),
+    os.path.join(WEB_DIR, "js"),
+    os.path.join(WEB_DIR, "icons"),
+):
+    try:
+        os.makedirs(_dir, exist_ok=True)
+    except OSError:
+        # Read-only serverless filesystems (e.g. Vercel) do not allow runtime mkdir
+        pass
 
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
-app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+if os.path.isdir(UPLOADS_DIR):
+    app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+if os.path.isdir(WEB_DIR):
+    app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
 @app.get("/api/health")
