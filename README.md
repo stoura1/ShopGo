@@ -1,2 +1,29 @@
-# epice-shopgo
-FreshMarket / ShopGo — Full-stack e-commerce grocery platform (FastAPI + Web PWA + Flutter) powered by Supabase (Postgres, Auth, Storage)
+# FreshMarket — متجر مواد غذائية أونلاين (ويب + تطبيق جوال PWA + Flutter + إدارة كاملة)
+
+نظام متكامل لمتجر مواد غذائية ثنائي اللغة (**العربية RTL** و **الفرنسية LTR**) مع عملة وإعدادات قابلة للتعديل بالكامل من واجهة الموقع أو التطبيق.
+
+## 1. تشغيل الخادم والموقع والتطبيق (PWA)
+```bash
+python -m uvicorn backend.main:app --host 0.0.0.0 --port 8080
+```
+ثم افتح الروابط التالية في المتصفح:
+- **واجهة المتجر (الموقع + التعديل المباشر للمدير):** http://localhost:8080/
+- **لوحة الإدارة الكاملة:** http://localhost:8080/admin
+- **تطبيق الهاتف (PWA قابل للتثبيت على أندرويد وآيفون):** http://localhost:8080/mobile
+
+> 💡 لفتح التطبيق على هاتفك الحقيقي: تأكد أن الهاتف والحاسوب على نفس شبكة Wi-Fi، ثم اضغط زر **📷 QR** في أعلى الموقع وامسح الرمز بكاميرا الهاتف.
+
+## 2. حسابات الدخول التجريبية
+- **حساب المدير (Admin):** `admin@freshmarket.com` / كلمة المرور: `admin123`
+  - يتيح: **وضع التعديل السريع مباشرة من واجهة المتجر**، بالإضافة إلى لوحة `/admin` وتبويب **الإدارة** داخل تطبيق الهاتف.
+- **حساب العميل (Customer):** `user@freshmarket.com` / كلمة المرور: `user123`
+
+## 3. تشغيل تطبيق Flutter الأصلي (`mobile_flutter/`)
+بعد تثبيت Flutter SDK:
+```bash
+cd mobile_flutter
+flutter pub get
+flutter run
+```
+- لمحاكي أندرويد (Android Emulator): عنوان الخادم الافتراضي هو `http://10.0.2.2:8080`.
+- لهاتف حقيقي على نفس الشبكة: أدخل عنوان `http://<IP_الحاسوب>:8080` في شاشة الحساب داخل التطبيق.

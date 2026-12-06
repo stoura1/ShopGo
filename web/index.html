@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreshMarket - المتجر</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#16a34a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <!-- Slim Top Utility Bar (No Admin Toolbar) -->
+  <div class="top-utility-bar">
+    <div class="container top-utility-inner">
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span id="top-phone"></span>
+        <span id="announcement-bar" style="color:#fbbf24;font-weight:700;"></span>
+      </div>
+      <div class="top-utility-links">
+        <button onclick="StoreApp.openOrdersModal()">📦 <span data-t="trackOrder">تتبع الطلب</span></button>
+        <a href="/mobile">📱 <span data-t="mobileApp">تطبيق الهاتف</span></a>
+        <button onclick="StoreApp.openQrModal()">📷 QR</button>
+        <button id="lang-btn" onclick="StoreApp.toggleLang()">🌐 عربي / FR</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Boutique Header -->
+  <header class="boutique-header">
+    <div class="container boutique-header-main">
+      <a href="/" class="brand">
+        <div id="brand-logo" class="brand-logo">🛒</div>
+        <div>
+          <div id="store-title" style="font-size:1.15rem;font-weight:800;color:#111827;">سوق الطازج</div>
+          <div id="store-tagline" class="brand-sub"></div>
+        </div>
+      </a>
+
+      <form class="boutique-search" onsubmit="event.preventDefault();StoreApp.loadProducts();">
+        <input id="search-input" type="search" placeholder="ابحث عن منتجات..." />
+        <button type="submit">🔍</button>
+      </form>
+
+      <div class="header-actions">
+        <button id="auth-btn" class="btn btn-sm" onclick="StoreApp.openAuthModal()">👤 <span data-t="login">حسابي</span></button>
+        <button class="boutique-cart-pill" onclick="StoreApp.toggleCart(true)">
+          <span id="header-cart-total" class="boutique-cart-total">0 د.ج</span>
+          <span>🛍️</span>
+          <span id="cart-count" class="badge-count">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Horizontal Category Nav Strip -->
+    <nav class="main-nav-bar">
+      <div class="container main-nav-list" id="main-nav-list"></div>
+    </nav>
+  </header>
+
+  <!-- Breadcrumb + Shop Page Header -->
+  <section class="shop-breadcrumb-bar">
+    <div class="container">
+      <div class="shop-breadcrumb">
+        <a href="/" onclick="event.preventDefault();StoreApp.resetFilters();"><span data-t="home">الرئيسية</span></a>
+        <span> / </span>
+        <span id="breadcrumb-current">المتجر</span>
+      </div>
+      <h1 id="hero-title-text" class="shop-page-title">جميع المنتجات</h1>
+    </div>
+  </section>
+
+  <!-- Main Two-Column Shop Content -->
+  <div class="container">
+    <div id="store-closed-banner" style="display:none;margin-top:16px;padding:12px 16px;border-radius:8px;background:#fee2e2;color:#b91c1c;font-weight:700;"></div>
+
+    <div class="shop-layout">
+      <!-- Sidebar Filters -->
+      <aside class="shop-sidebar">
+        <div class="sidebar-widget">
+          <h3 class="sidebar-widget-title" id="categories-heading">الأقسام</h3>
+          <ul id="sidebar-categories" class="sidebar-cat-list"></ul>
+        </div>
+
+        <div class="sidebar-widget">
+          <h3 class="sidebar-widget-title" id="filter-widget-title">تصفية المنتجات</h3>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;font-weight:600;margin-bottom:8px;cursor:pointer;">
+            <input id="chk-offers" type="checkbox" onchange="StoreApp.onFilterChange()" />
+            <span id="label-offers">عروض وتخفيضات فقط</span>
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:0.86rem;font-weight:600;margin-bottom:12px;cursor:pointer;">
+            <input id="chk-instock" type="checkbox" onchange="StoreApp.onFilterChange()" />
+            <span id="label-instock">المتوفر في المخزون فقط</span>
+          </label>
+          <div style="font-size:0.84rem;font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;">
+            <span id="label-max-price">السعر الأقصى</span>
+            <span id="max-price-val">الكل</span>
+          </div>
+          <input id="range-max-price" type="range" min="1" max="100" step="0.5" value="100" style="width:100%;accent-color:var(--primary);" oninput="StoreApp.onPriceSlide(this.value)" onchange="StoreApp.page=1;StoreApp.loadProducts()" />
+          <button class="btn btn-sm" style="width:100%;margin-top:10px;" onclick="StoreApp.resetFilters()" id="reset-filters-btn">إعادة تعيين التصفية</button>
+        </div>
+
+        <div class="sidebar-widget">
+          <h3 class="sidebar-widget-title" id="label-featured">منتجات مميزة</h3>
+          <div id="sidebar-popular"></div>
+        </div>
+      </aside>
+
+      <!-- Main Catalog Column -->
+      <main class="shop-main">
+        <!-- Horizontal Auto-Sliding Promo Banner Strip -->
+        <section id="banners-strip" class="banner-strip-viewport" onmouseenter="StoreApp.pauseBanners()" onmouseleave="StoreApp.startBannerTimer()"></section>
+
+        <!-- WooCommerce-inspired Ordering & Results Toolbar -->
+        <div class="shop-toolbar">
+          <div id="results-summary" style="font-size:0.86rem;color:#4b5563;font-weight:600;"></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="orderby-select" class="shop-ordering-select" onchange="StoreApp.onOrderChange(this.value)">
+              <option value="popularity">الترتيب حسب الشهرة (الأكثر طلباً)</option>
+              <option value="price_asc">السعر: من الأقل إلى الأعلى</option>
+              <option value="price_desc">السعر: من الأعلى إلى الأقل</option>
+              <option value="newest">الأحدث</option>
+              <option value="discount">أعلى نسبة خصم</option>
+            </select>
+            <button id="view-grid-btn" class="btn btn-sm btn-primary" onclick="StoreApp.setViewMode('grid')" title="Grid">⊞</button>
+            <button id="view-list-btn" class="btn btn-sm" onclick="StoreApp.setViewMode('list')" title="List">☰</button>
+          </div>
+        </div>
+
+        <!-- Products Grid -->
+        <section id="products-grid" class="boutique-grid"></section>
+        <div id="pagination-bar" style="display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:22px;"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Realistic Multi-Column Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4 id="footer-name">سوق الطازج</h4>
+          <p id="footer-custom-text" style="font-size:0.85rem;margin:0 0 8px;line-height:1.6;"></p>
+          <div id="footer-address" style="font-size:0.84rem;opacity:0.85;"></div>
+          <div id="footer-phone" style="font-size:0.84rem;margin-top:4px;color:#fbbf24;"></div>
+        </div>
+        <div class="footer-col">
+          <h4 id="footer-cats-title">الأقسام</h4>
+          <ul id="footer-cats-list"></ul>
+        </div>
+        <div class="footer-col">
+          <h4 id="footer-help-title">خدمة العملاء</h4>
+          <ul>
+            <li><a href="#" onclick="event.preventDefault();StoreApp.openOrdersModal()"><span data-t="trackOrder">تتبع الطلب</span></a></li>
+            <li><a href="#" onclick="event.preventDefault();StoreApp.openAuthModal()"><span data-t="account">حسابي</span></a></li>
+            <li><a href="/mobile">📱 <span data-t="mobileApp">تطبيق الهاتف (PWA)</span></a></li>
+            <li><a href="#" onclick="event.preventDefault();StoreApp.openQrModal()">📷 <span data-t="scanQr">مسح QR للهاتف</span></a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span id="footer-copy">© 2026 FreshMarket</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Cart Drawer -->
+  <div id="cart-drawer" class="drawer-backdrop" onclick="if(event.target===this) StoreApp.toggleCart(false)">
+    <div class="drawer-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 style="margin:0;" data-t="cart">سلة التسوق</h3>
+        <button class="btn btn-sm" onclick="StoreApp.toggleCart(false)">✕</button>
+      </div>
+      <div id="free-delivery-box" style="padding:10px 12px;border-radius:10px;background:var(--primary-soft);color:var(--primary-dark);font-size:0.82rem;font-weight:700;margin-bottom:12px;"></div>
+      <div id="cart-items" style="flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
+      <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span data-t="subtotal">المجموع</span><strong id="cart-subtotal">0</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span data-t="deliveryFee">التوصيل</span><strong id="cart-delivery">0</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:1.1rem;margin-bottom:14px;"><span data-t="total">الإجمالي</span><strong id="cart-total" style="color:var(--primary-dark);">0</strong></div>
+        <button id="checkout-open-btn" class="btn btn-primary" style="width:100%;padding:12px;" onclick="StoreApp.openCheckoutModal()" data-t="checkout">إتمام الطلب</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Modal (Product Quick View / Auth / Checkout / Orders / QR) -->
+  <div id="app-modal" class="modal-backdrop" onclick="if(event.target===this) StoreApp.closeModal()">
+    <div id="app-modal-body" class="modal-card"></div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/storefront.js"></script>
+</body>
+</html>

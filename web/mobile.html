@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FreshMarket App</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#16a34a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body style="background:transparent;">
+  <div class="mobile-shell">
+    <!-- Top App Bar -->
+    <header style="position:sticky;top:0;z-index:30;background:var(--primary);color:#fff;padding:12px 14px;border-bottom-left-radius:18px;border-bottom-right-radius:18px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <div>
+          <div id="m-store-name" style="font-weight:800;font-size:1.05rem;">FreshMarket</div>
+          <div id="m-store-sub" style="font-size:0.75rem;opacity:0.9;"></div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="m-install-btn" class="btn btn-sm" style="display:none;background:#fff;color:var(--primary-dark);" onclick="MobileApp.promptInstall()">📲 تثبيت</button>
+          <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);border:none;color:#fff;" onclick="MobileApp.toggleLang()">AR/FR</button>
+          <a href="/" class="btn btn-sm" style="background:rgba(255,255,255,0.2);border:none;color:#fff;">🌐</a>
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <input id="m-search" type="search" placeholder="بحث..." style="width:100%;padding:9px 14px;border-radius:999px;border:none;outline:none;font-size:0.9rem;" />
+      </div>
+    </header>
+
+    <main id="m-content" style="padding:12px 12px 20px;"></main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="mobile-bottom-nav">
+      <button class="mobile-nav-item active" data-tab="home" onclick="MobileApp.setTab('home')">
+        <span style="font-size:1.25rem;">🏠</span>
+        <span data-t="home">الرئيسية</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="categories" onclick="MobileApp.setTab('categories')">
+        <span style="font-size:1.25rem;">🗂️</span>
+        <span data-t="categories">الأقسام</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="cart" onclick="MobileApp.setTab('cart')">
+        <span style="font-size:1.25rem;">🛍️</span>
+        <span><span data-t="cart">السلة</span> (<strong id="m-cart-badge">0</strong>)</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="orders" onclick="MobileApp.setTab('orders')">
+        <span style="font-size:1.25rem;">📦</span>
+        <span data-t="orders">الطلبات</span>
+      </button>
+      <button id="m-admin-nav" class="mobile-nav-item" data-tab="admin" style="display:none;" onclick="MobileApp.setTab('admin')">
+        <span style="font-size:1.25rem;">⚙️</span>
+        <span data-t="admin">الإدارة</span>
+      </button>
+      <button class="mobile-nav-item" data-tab="account" onclick="MobileApp.setTab('account')">
+        <span style="font-size:1.25rem;">👤</span>
+        <span data-t="account">حسابي</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="m-modal" class="modal-backdrop" onclick="if(event.target===this) MobileApp.closeModal()">
+    <div id="m-modal-body" class="modal-card"></div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/mobile.js"></script>
+</body>
+</html>

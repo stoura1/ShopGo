@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreshMarket - لوحة الإدارة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body data-no-theme-bg="true">
+  <div id="admin-login-screen" style="display:none;min-height:100vh;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card" style="max-width:420px;">
+      <h2 style="margin-top:0;">🔐 <span data-t="adminPanel">لوحة الإدارة</span></h2>
+      <p style="color:var(--muted);font-size:0.88rem;">سجّل الدخول بحساب المدير للتحكم الكامل بالمتجر والمنتجات والطلبات.</p>
+      <button class="btn btn-dark" style="width:100%;margin-bottom:14px;" onclick="AdminApp.demoLogin()">🔑 <span data-t="adminDemo">دخول سريع كمدير (Demo)</span></button>
+      <form onsubmit="AdminApp.login(event)">
+        <div class="form-group"><label data-t="email">البريد</label><input id="adm-email" type="email" value="admin@freshmarket.com" required /></div>
+        <div class="form-group"><label data-t="password">كلمة المرور</label><input id="adm-pass" type="password" value="admin123" required /></div>
+        <button class="btn btn-primary" style="width:100%;" type="submit" data-t="login">دخول</button>
+      </form>
+      <div style="margin-top:12px;text-align:center;"><a href="/" style="color:var(--primary-dark);font-weight:700;">← العودة للمتجر</a></div>
+    </div>
+  </div>
+
+  <div id="admin-shell" class="admin-layout" style="display:none;">
+    <aside class="admin-sidebar">
+      <div style="padding:8px 10px 16px;border-bottom:1px solid #1e293b;">
+        <div id="adm-brand-title" style="font-weight:800;font-size:1.1rem;color:#fff;">🛒 FreshMarket</div>
+        <div id="adm-user-name" style="font-size:0.78rem;color:#94a3b8;"></div>
+      </div>
+      <button class="admin-nav-btn active" data-tab="overview" onclick="AdminApp.switchTab('overview')">📊 <span data-t="dashboard">نظرة عامة</span></button>
+      <button class="admin-nav-btn" data-tab="orders" onclick="AdminApp.switchTab('orders')">📦 <span data-t="orders">الطلبات</span></button>
+      <button class="admin-nav-btn" data-tab="delivery" onclick="AdminApp.switchTab('delivery')">🚚 التوصيل (مرناق 14)</button>
+      <button class="admin-nav-btn" data-tab="products" onclick="AdminApp.switchTab('products')">🥦 <span data-t="products">المنتجات</span></button>
+      <button class="admin-nav-btn" data-tab="categories" onclick="AdminApp.switchTab('categories')">🗂️ <span data-t="categories">الأقسام</span></button>
+      <button class="admin-nav-btn" data-tab="banners" onclick="AdminApp.switchTab('banners')">🖼️ <span data-t="banners">البنرات والعروض</span></button>
+      <button class="admin-nav-btn" data-tab="branding" onclick="AdminApp.switchTab('branding')">🎨 <span data-t="branding">الشعارات والكتابة والعناوين</span></button>
+      <button class="admin-nav-btn" data-tab="customers" onclick="AdminApp.switchTab('customers')">👥 <span data-t="customers">العملاء</span></button>
+      <button class="admin-nav-btn" data-tab="settings" onclick="AdminApp.switchTab('settings')">⚙️ <span data-t="settings">إعدادات المتجر</span></button>
+      <div style="margin-top:auto;padding-top:14px;border-top:1px solid #1e293b;display:flex;flex-direction:column;gap:8px;">
+        <button class="btn btn-sm" style="background:#1e293b;color:#fff;border-color:#334155;" onclick="AdminApp.toggleLang()">🌐 عربي / FR</button>
+        <a href="/" class="btn btn-sm btn-primary">🛍️ واجهة المتجر</a>
+        <a href="/mobile" class="btn btn-sm btn-soft">📱 تطبيق الهاتف</a>
+        <button class="btn btn-sm btn-danger" onclick="AdminApp.logout()" data-t="logout">خروج</button>
+      </div>
+    </aside>
+
+    <main class="admin-main">
+      <div id="admin-content"></div>
+    </main>
+  </div>
+
+  <div id="admin-modal" class="modal-backdrop" onclick="if(event.target===this) AdminApp.closeModal()">
+    <div id="admin-modal-body" class="modal-card"></div>
+  </div>
+
+  <script src="/static/js/common.js"></script>
+  <script src="/static/js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,376 @@
+const I18N = {
+  ar: {
+    all: "الكل",
+    searchPlaceholder: "ابحث عن خضار، فواكه، ألبان، مشروبات...",
+    featured: "منتجات مميزة",
+    offers: "عروض وتخفيضات",
+    allProducts: "جميع المنتجات",
+    addToCart: "أضف للسلة",
+    outOfStock: "نفدت الكمية",
+    inStock: "متوفر",
+    lowStock: "كمية محدودة",
+    cart: "سلة التسوق",
+    emptyCart: "السلة فارغة حالياً",
+    subtotal: "المجموع الفرعي",
+    deliveryFee: "رسوم التوصيل",
+    freeDelivery: "توصيل مجاني",
+    freeDeliveryHint: "أضف {amount} للحصول على توصيل مجاني",
+    total: "الإجمالي",
+    checkout: "إتمام الطلب",
+    login: "تسجيل الدخول",
+    register: "حساب جديد",
+    logout: "تسجيل الخروج",
+    myOrders: "طلباتي",
+    trackOrder: "تتبع الطلب",
+    orderNumber: "رقم الطلب",
+    adminPanel: "لوحة الإدارة",
+    mobileApp: "تطبيق الهاتف",
+    quickEditMode: "وضع التعديل السريع من الواجهة",
+    quickEditOn: "التعديل المباشر مفعل",
+    quickEditOff: "تفعيل التعديل المباشر",
+    editProduct: "تعديل المنتج",
+    addProduct: "إضافة منتج",
+    editStore: "تعديل المتجر",
+    price: "السعر",
+    discountPrice: "سعر العرض",
+    stock: "المخزون",
+    save: "حفظ التغييرات",
+    cancel: "إلغاء",
+    delete: "حذف",
+    confirmDelete: "هل أنت متأكد من الحذف؟",
+    customerName: "الاسم الكامل",
+    phone: "رقم الهاتف",
+    address: "عنوان التوصيل",
+    notes: "ملاحظات (اختياري)",
+    cashOnDelivery: "الدفع عند الاستلام",
+    placeOrder: "تأكيد وإرسال الطلب",
+    orderSuccess: "تم استلام طلبك بنجاح!",
+    storeClosed: "المتجر مغلق حالياً لاستقبال الطلبات",
+    status_new: "جديد",
+    status_preparing: "قيد التجهيز",
+    status_delivering: "قيد التوصيل",
+    status_completed: "مكتمل",
+    status_cancelled: "ملغي",
+    email: "البريد الإلكتروني",
+    password: "كلمة المرور",
+    demoAccounts: "حسابات تجريبية جاهزة:",
+    adminDemo: "دخول كمدير",
+    customerDemo: "دخول كعميل",
+    home: "الرئيسية",
+    categories: "الأقسام",
+    orders: "الطلبات",
+    account: "حسابي",
+    admin: "الإدارة",
+    products: "المنتجات",
+    banners: "البنرات",
+    customers: "العملاء",
+    settings: "الإعدادات",
+    dashboard: "نظرة عامة",
+    todayRevenue: "مبيعات اليوم",
+    totalRevenue: "إجمالي المبيعات",
+    pendingOrders: "طلبات قيد التنفيذ",
+    totalCustomers: "العملاء",
+    lowStockAlerts: "تنبيهات المخزون",
+    exportCsv: "تصدير CSV",
+    installApp: "تثبيت التطبيق",
+    scanQr: "مسح QR للهاتف",
+    uploadImage: "رفع صورة من الجهاز",
+    branding: "الشعارات والكتابة والعناوين",
+  },
+  fr: {
+    all: "Tout",
+    searchPlaceholder: "Rechercher fruits, légumes, laitiers, boissons...",
+    featured: "Produits Vedettes",
+    offers: "Promotions",
+    allProducts: "Tous les Produits",
+    addToCart: "Ajouter",
+    outOfStock: "Rupture",
+    inStock: "En stock",
+    lowStock: "Stock faible",
+    cart: "Panier",
+    emptyCart: "Votre panier est vide",
+    subtotal: "Sous-total",
+    deliveryFee: "Livraison",
+    freeDelivery: "Livraison gratuite",
+    freeDeliveryHint: "Ajoutez {amount} pour la livraison gratuite",
+    total: "Total",
+    checkout: "Commander",
+    login: "Connexion",
+    register: "Inscription",
+    logout: "Déconnexion",
+    myOrders: "Mes Commandes",
+    trackOrder: "Suivi Commande",
+    orderNumber: "N° Commande",
+    adminPanel: "Administration",
+    mobileApp: "App Mobile",
+    quickEditMode: "Édition directe sur la boutique",
+    quickEditOn: "Édition directe activée",
+    quickEditOff: "Activer l'édition directe",
+    editProduct: "Modifier le produit",
+    addProduct: "Ajouter un produit",
+    editStore: "Modifier la boutique",
+    price: "Prix",
+    discountPrice: "Prix promo",
+    stock: "Stock",
+    save: "Enregistrer",
+    cancel: "Annuler",
+    delete: "Supprimer",
+    confirmDelete: "Confirmer la suppression ?",
+    customerName: "Nom complet",
+    phone: "Téléphone",
+    address: "Adresse de livraison",
+    notes: "Notes (optionnel)",
+    cashOnDelivery: "Paiement à la livraison",
+    placeOrder: "Confirmer la commande",
+    orderSuccess: "Commande enregistrée avec succès !",
+    storeClosed: "La boutique est actuellement fermée",
+    status_new: "Nouvelle",
+    status_preparing: "En préparation",
+    status_delivering: "En livraison",
+    status_completed: "Livrée",
+    status_cancelled: "Annulée",
+    email: "E-mail",
+    password: "Mot de passe",
+    demoAccounts: "Comptes démo :",
+    adminDemo: "Accès Admin",
+    customerDemo: "Accès Client",
+    home: "Accueil",
+    categories: "Catégories",
+    orders: "Commandes",
+    account: "Compte",
+    admin: "Admin",
+    products: "Produits",
+    banners: "Bannières",
+    customers: "Clients",
+    settings: "Paramètres",
+    dashboard: "Tableau de bord",
+    todayRevenue: "Ventes du jour",
+    totalRevenue: "Chiffre d'affaires",
+    pendingOrders: "Commandes en cours",
+    totalCustomers: "Clients",
+    lowStockAlerts: "Alertes de stock",
+    exportCsv: "Exporter CSV",
+    installApp: "Installer l'app",
+    scanQr: "QR Code Mobile",
+    uploadImage: "Importer une image",
+    branding: "Logo, Textes & Titres",
+  },
+};
+
+const AppCommon = {
+  getLang() {
+    return localStorage.getItem("fm_lang") || "ar";
+  },
+  setLang(lang) {
+    localStorage.setItem("fm_lang", lang);
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  },
+  t(key, vars = {}) {
+    const lang = this.getLang();
+    let str = (I18N[lang] && I18N[lang][key]) || I18N.ar[key] || key;
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replace(`{${k}}`, v);
+    }
+    return str;
+  },
+  pick(obj, fieldBase) {
+    if (!obj) return "";
+    const lang = this.getLang();
+    return obj[`${fieldBase}_${lang}`] || obj[`${fieldBase}_ar`] || obj[`${fieldBase}_fr`] || "";
+  },
+  formatPrice(value, settings) {
+    const num = Number(value || 0);
+    const formatted = num.toFixed(3);
+    const cur = settings ? this.pick(settings, "currency") : (this.getLang() === "ar" ? "د.ت" : "DT");
+    return `${formatted} ${cur}`;
+  },
+  getToken() {
+    return localStorage.getItem("fm_token") || "";
+  },
+  getUser() {
+    try {
+      return JSON.parse(localStorage.getItem("fm_user") || "null");
+    } catch {
+      return null;
+    }
+  },
+  setAuth(token, user) {
+    if (token) localStorage.setItem("fm_token", token);
+    else localStorage.removeItem("fm_token");
+    if (user) localStorage.setItem("fm_user", JSON.stringify(user));
+    else localStorage.removeItem("fm_user");
+  },
+  getCart() {
+    try {
+      return JSON.parse(localStorage.getItem("fm_cart") || "[]");
+    } catch {
+      return [];
+    }
+  },
+  saveCart(cart) {
+    localStorage.setItem("fm_cart", JSON.stringify(cart));
+  },
+  async api(path, options = {}) {
+    const headers = { ...(options.headers || {}) };
+    if (options.body && typeof options.body !== "string") {
+      headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(options.body);
+    }
+    const token = this.getToken();
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    const res = await fetch(path, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.detail || `Error ${res.status}`);
+    }
+    return data;
+  },
+  toast(msg, type = "success") {
+    let box = document.getElementById("fm-toast-container");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "fm-toast-container";
+      box.className = "toast-container";
+      document.body.appendChild(box);
+    }
+    const el = document.createElement("div");
+    el.className = `toast toast-${type}`;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => {
+      el.classList.add("toast-hide");
+      setTimeout(() => el.remove(), 250);
+    }, 3000);
+  },
+  fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  },
+  _bgTimer: null,
+  _bgActiveLayer: 0,
+  _bgIndex: 0,
+  parseBgImages(raw) {
+    if (!raw) return [];
+    if (Array.isArray(raw)) return raw.filter(Boolean);
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch {
+      return String(raw)
+        .split(/\r?\n|,/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+  },
+  applyTheme(settings) {
+    if (!settings) return;
+    if (settings.primary_color) {
+      document.documentElement.style.setProperty("--primary", settings.primary_color);
+    }
+    if (settings.font_family) {
+      document.documentElement.style.setProperty("--font-family", `"${settings.font_family}"`);
+    }
+    const pageTitle = this.pick(settings, "site_title");
+    if (pageTitle) {
+      document.title = pageTitle;
+    }
+    if (document.body && document.body.dataset.noThemeBg !== "true") {
+      this.applyBackgroundTheme(settings);
+    }
+  },
+  applyBackgroundTheme(settings) {
+    if (this._bgTimer) {
+      clearInterval(this._bgTimer);
+      this._bgTimer = null;
+    }
+    let container = document.getElementById("fm-theme-bg");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "fm-theme-bg";
+      container.className = "fm-theme-bg";
+      container.innerHTML = `
+        <div id="fm-bg-layer-0" class="fm-bg-layer"></div>
+        <div id="fm-bg-layer-1" class="fm-bg-layer"></div>
+        <div id="fm-bg-overlay" class="fm-bg-overlay"></div>
+      `;
+      document.body.prepend(container);
+    }
+    document.body.style.background = "transparent";
+
+    const layer0 = document.getElementById("fm-bg-layer-0");
+    const layer1 = document.getElementById("fm-bg-layer-1");
+    const overlay = document.getElementById("fm-bg-overlay");
+    const mode = settings.bg_mode || "color";
+    const bgColor = settings.bg_color || "#f8fafc";
+    const opacity = settings.bg_overlay_opacity !== undefined && settings.bg_overlay_opacity !== null
+      ? Number(settings.bg_overlay_opacity)
+      : 0.78;
+
+    container.style.background = bgColor;
+
+    if (mode === "color") {
+      layer0.classList.remove("active");
+      layer1.classList.remove("active");
+      layer0.style.backgroundImage = "";
+      layer1.style.backgroundImage = "";
+      overlay.style.background = "transparent";
+      return;
+    }
+
+    overlay.style.background = `rgba(248, 250, 252, ${Math.min(0.95, Math.max(0, opacity))})`;
+
+    if (mode === "image") {
+      const url = (settings.bg_image_url || "").trim();
+      if (url) {
+        layer0.style.backgroundImage = `url("${url}")`;
+        layer0.classList.add("active");
+      } else {
+        layer0.classList.remove("active");
+      }
+      layer1.classList.remove("active");
+      return;
+    }
+
+    // Slideshow mode (rotating set of images)
+    const imgs = this.parseBgImages(settings.bg_images);
+    if (!imgs.length) {
+      layer0.classList.remove("active");
+      layer1.classList.remove("active");
+      return;
+    }
+    this._bgIndex = 0;
+    this._bgActiveLayer = 0;
+    layer0.style.backgroundImage = `url("${imgs[0]}")`;
+    layer0.classList.add("active");
+    layer1.classList.remove("active");
+
+    if (imgs.length > 1) {
+      const sec = Math.max(2, Number(settings.bg_slideshow_seconds || 6));
+      this._bgTimer = setInterval(() => {
+        this._bgIndex = (this._bgIndex + 1) % imgs.length;
+        const nextLayer = this._bgActiveLayer === 0 ? layer1 : layer0;
+        const prevLayer = this._bgActiveLayer === 0 ? layer0 : layer1;
+        nextLayer.style.backgroundImage = `url("${imgs[this._bgIndex]}")`;
+        nextLayer.classList.add("active");
+        prevLayer.classList.remove("active");
+        this._bgActiveLayer = 1 - this._bgActiveLayer;
+      }, sec * 1000);
+    }
+  },
+  uiText(settings, fallbackKey, fieldBase) {
+    if (settings && fieldBase) {
+      const val = this.pick(settings, fieldBase);
+      if (val && val.trim()) return val;
+    }
+    return this.t(fallbackKey);
+  },
+};
+
+AppCommon.setLang(AppCommon.getLang());

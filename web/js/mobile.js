@@ -1,0 +1,729 @@
+const MobileApp = {
+  tab: "home",
+  adminSubTab: "orders",
+  settings: null,
+  banners: [],
+  categories: [],
+  products: [],
+  selectedCat: null,
+  search: "",
+  page: 1,
+  perPage: 24,
+  totalPages: 1,
+  deferredPrompt: null,
+  adminOrders: [],
+  adminAnalytics: null,
+  deliveryZones: [],
+  selectedImadaId: null,
+  customerLat: null,
+  customerLng: null,
+  liveQuote: null,
+
+  async init() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      this.deferredPrompt = e;
+      document.getElementById("m-install-btn").style.display = "inline-flex";
+    });
+    document.getElementById("m-search").addEventListener("input", (e) => {
+      this.search = e.target.value.trim();
+      this.page = 1;
+      if (this.tab !== "home" && this.tab !== "categories") this.tab = "home";
+      this.loadProducts().then(() => this.render());
+    });
+    await this.refresh();
+  },
+
+  async promptInstall() {
+    if (!this.deferredPrompt) return;
+    this.deferredPrompt.prompt();
+    await this.deferredPrompt.userChoice;
+    this.deferredPrompt = null;
+    document.getElementById("m-install-btn").style.display = "none";
+  },
+
+  async refresh() {
+    const [setRes, banRes, catRes, dzRes] = await Promise.all([
+      AppCommon.api("/api/store/settings"),
+      AppCommon.api("/api/banners"),
+      AppCommon.api("/api/categories"),
+      AppCommon.api("/api/delivery/zones"),
+    ]);
+    this.settings = setRes.settings;
+    this.banners = banRes.banners;
+    this.categories = catRes.categories;
+    this.deliveryZones = dzRes.zones || [];
+    if (!this.selectedImadaId && this.deliveryZones.length) {
+      this.selectedImadaId = this.deliveryZones[0].id;
+    }
+    AppCommon.applyTheme(this.settings);
+    await this.loadProducts();
+    const user = AppCommon.getUser();
+    const isAdmin = user && user.role === "admin";
+    document.getElementById("m-admin-nav").style.display = isAdmin ? "flex" : "none";
+    if (isAdmin) {
+      await this.loadAdminData().catch(() => {});
+    }
+    this.updateHeader();
+    this.render();
+  },
+
+  async loadProducts() {
+    const params = new URLSearchParams();
+    if (this.selectedCat) params.set("category_id", this.selectedCat);
+    if (this.search) params.set("q", this.search);
+    params.set("page", this.page);
+    params.set("per_page", this.perPage);
+    const res = await AppCommon.api(`/api/products?${params.toString()}`);
+    this.products = res.products;
+    this.totalPages = res.total_pages ?? 1;
+  },
+
+  async loadAdminData() {
+    const [ordRes, anaRes] = await Promise.all([
+      AppCommon.api("/api/admin/orders"),
+      AppCommon.api("/api/admin/analytics"),
+    ]);
+    this.adminOrders = ordRes.orders;
+    this.adminAnalytics = anaRes;
+  },
+
+  toggleLang() {
+    AppCommon.setLang(AppCommon.getLang() === "ar" ? "fr" : "ar");
+    this.updateHeader();
+    this.render();
+  },
+
+  updateHeader() {
+    if (!this.settings) return;
+    const s = this.settings;
+    const logoPrefix = s.logo_url
+      ? `<img src="${s.logo_url}" style="width:22px;height:22px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-inline-end:6px;" />`
+      : `${s.logo_emoji || "🛒"} `;
+    document.getElementById("m-store-name").innerHTML = `${logoPrefix}${AppCommon.pick(s, "store_name")}`;
+    document.getElementById("m-store-sub").textContent = AppCommon.pick(s, "announcement");
+    document.getElementById("m-search").placeholder = AppCommon.uiText(s, "searchPlaceholder", "search_placeholder");
+    document.querySelectorAll("[data-t]").forEach((el) => {
+      el.textContent = AppCommon.t(el.getAttribute("data-t"));
+    });
+    const cartCount = AppCommon.getCart().reduce((s, i) => s + i.quantity, 0);
+    document.getElementById("m-cart-badge").textContent = cartCount;
+  },
+
+  setTab(tab) {
+    this.tab = tab;
+    document.querySelectorAll(".mobile-nav-item").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    this.render();
+  },
+
+  render() {
+    this.updateHeader();
+    const box = document.getElementById("m-content");
+    if (this.tab === "home") box.innerHTML = this.renderHome();
+    else if (this.tab === "categories") box.innerHTML = this.renderCategories();
+    else if (this.tab === "cart") { box.innerHTML = this.renderCart(); this.refreshMobileQuote(); }
+    else if (this.tab === "orders") this.renderOrders(box);
+    else if (this.tab === "admin") box.innerHTML = this.renderAdmin();
+    else if (this.tab === "account") box.innerHTML = this.renderAccount();
+  },
+
+  renderProductCard(p) {
+    const cart = AppCommon.getCart();
+    const inCart = cart.find((i) => i.product_id === p.id);
+    const hasDisc = p.discount_price !== null && p.discount_price < p.price;
+    const price = hasDisc ? p.discount_price : p.price;
+    return `
+      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);overflow:hidden;display:flex;flex-direction:column;">
+        <div style="position:relative;height:125px;background:#f1f5f9;">
+          <img src="${p.image_url || "/uploads/products/tomatoes.png"}" style="width:100%;height:100%;object-fit:cover;" />
+          ${hasDisc ? `<span class="discount-tag" style="font-size:0.7rem;">-${Math.round(((p.price - p.discount_price) / p.price) * 100)}%</span>` : ""}
+        </div>
+        <div style="padding:10px;display:flex;flex-direction:column;flex:1;gap:4px;">
+          <div style="font-weight:700;font-size:0.88rem;line-height:1.25;">${AppCommon.pick(p, "name")}</div>
+          <div style="font-size:0.74rem;color:var(--muted);display:flex;justify-content:space-between;align-items:center;">
+            <span>${AppCommon.pick(p, "unit")}</span>
+            ${p.barcode ? `<span style="font-family:monospace;cursor:pointer;color:var(--primary-dark);" onclick="MobileApp.showQr(${p.id}, '${p.barcode}')">📷 QR</span>` : ""}
+          </div>
+          <div style="margin-top:auto;display:flex;align-items:baseline;gap:6px;">
+            <strong style="color:var(--primary-dark);font-size:0.95rem;">${AppCommon.formatPrice(price, this.settings)}</strong>
+            ${hasDisc ? `<small style="text-decoration:line-through;color:var(--muted);font-size:0.75rem;">${AppCommon.formatPrice(p.price, this.settings)}</small>` : ""}
+          </div>
+          ${
+            p.stock <= 0
+              ? `<button class="btn btn-sm" disabled>${AppCommon.t("outOfStock")}</button>`
+              : inCart
+              ? `<div class="qty-stepper" style="margin-top:4px;"><button onclick="MobileApp.qty(${p.id},-1)">-</button><span>${inCart.quantity}</span><button onclick="MobileApp.qty(${p.id},1)">+</button></div>`
+              : `<button class="btn btn-sm btn-primary" style="margin-top:4px;" onclick="MobileApp.add(${p.id})">+ ${AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label")}</button>`
+          }
+        </div>
+      </div>`;
+  },
+
+  renderHome() {
+    const bannersHtml = this.banners
+      .map(
+        (b) => `
+      <div class="banner-card" style="background:${b.bg_gradient};padding:16px;min-height:118px;margin-bottom:10px;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts().then(()=>MobileApp.render());">
+        <div>
+          <span class="banner-badge">${AppCommon.pick(b, "badge")}</span>
+          <h3 style="margin:0 0 4px;font-size:1.05rem;">${AppCommon.pick(b, "title")}</h3>
+          <p style="font-size:0.78rem;margin:0;">${AppCommon.pick(b, "subtitle")}</p>
+        </div>
+        ${b.image_url ? `<img src="${b.image_url}" style="width:74px;height:74px;border-radius:12px;object-fit:cover;" />` : ""}
+      </div>`
+      )
+      .join("");
+
+    const catsHtml = `
+      <div class="categories-row">
+        <button class="cat-pill ${this.selectedCat === null ? "active" : ""}" onclick="MobileApp.selectedCat=null;MobileApp.page=1;MobileApp.loadProducts().then(()=>MobileApp.render())">🛒 ${AppCommon.t("all")}</button>
+        ${this.categories
+          .map(
+            (c) => `<button class="cat-pill ${this.selectedCat === c.id ? "active" : ""}" onclick="MobileApp.selectedCat=${c.id};MobileApp.page=1;MobileApp.loadProducts().then(()=>MobileApp.render())">${c.icon} ${AppCommon.pick(c, "name")}</button>`
+          )
+          .join("")}
+      </div>`;
+
+    const pagerHtml =
+      this.totalPages > 1
+        ? `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:14px;">
+            <button class="btn btn-sm" ${this.page <= 1 ? "disabled" : ""} onclick="MobileApp.page--;MobileApp.loadProducts().then(()=>MobileApp.render())">‹</button>
+            <span style="font-size:0.82rem;font-weight:700;">${this.page} / ${this.totalPages}</span>
+            <button class="btn btn-sm" ${this.page >= this.totalPages ? "disabled" : ""} onclick="MobileApp.page++;MobileApp.loadProducts().then(()=>MobileApp.render())">›</button>
+          </div>`
+        : "";
+
+    return `
+      ${bannersHtml}
+      ${catsHtml}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        ${this.products.map((p) => this.renderProductCard(p)).join("")}
+      </div>
+      ${pagerHtml}
+    `;
+  },
+
+  showQr(pid, code) {
+    document.getElementById("m-modal-body").innerHTML = `
+      <div style="text-align:center;">
+        <h3 style="margin-top:0;">📷 الرمز الشريطي / QR CODE</h3>
+        <img src="/api/products/${pid}/qrcode" style="width:190px;height:190px;border:1px solid var(--border);border-radius:12px;" />
+        <div style="margin-top:8px;font-family:monospace;font-weight:800;">${code}</div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="MobileApp.closeModal()">OK</button>
+      </div>`;
+    document.getElementById("m-modal").classList.add("open");
+  },
+
+  renderCategories() {
+    return `
+      <h3 style="margin:6px 0 12px;">🗂️ ${AppCommon.t("categories")}</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        ${this.categories
+          .map(
+            (c) => `
+          <div style="background:${c.color};border-radius:16px;padding:16px;cursor:pointer;" onclick="MobileApp.selectedCat=${c.id};MobileApp.tab='home';MobileApp.loadProducts().then(()=>MobileApp.render());">
+            <div style="font-size:2rem;">${c.icon}</div>
+            <div style="font-weight:800;margin-top:6px;">${AppCommon.pick(c, "name")}</div>
+            <div style="font-size:0.78rem;color:#334155;">${c.product_count} منتج</div>
+          </div>`
+          )
+          .join("")}
+      </div>
+    `;
+  },
+
+  add(pid) {
+    const p = this.products.find((x) => x.id === pid);
+    if (!p) return;
+    const cart = AppCommon.getCart();
+    const ex = cart.find((i) => i.product_id === pid);
+    if (ex) ex.quantity += 1;
+    else
+      cart.push({
+        product_id: p.id,
+        name_ar: p.name_ar,
+        name_fr: p.name_fr,
+        image_url: p.image_url,
+        price: p.discount_price ?? p.price,
+        stock: p.stock,
+        quantity: 1,
+      });
+    AppCommon.saveCart(cart);
+    this.render();
+  },
+
+  qty(pid, d) {
+    let cart = AppCommon.getCart();
+    const item = cart.find((i) => i.product_id === pid);
+    if (!item) return;
+    item.quantity += d;
+    if (item.quantity <= 0) cart = cart.filter((i) => i.product_id !== pid);
+    AppCommon.saveCart(cart);
+    this.render();
+  },
+
+  renderCart() {
+    const cart = AppCommon.getCart();
+    if (!cart.length) {
+      return `<div style="text-align:center;padding:50px 16px;color:var(--muted);">🛍️ ${AppCommon.t("emptyCart")}</div>`;
+    }
+    const s = this.settings || {};
+    const sub = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const dfee = this.liveQuote ? this.liveQuote.delivery_fee : (s.free_delivery_threshold > 0 && sub >= s.free_delivery_threshold ? 0 : s.delivery_fee);
+    const tot = sub + dfee;
+    const user = AppCommon.getUser() || {};
+    const imadaOptions = this.deliveryZones
+      .map((z) => {
+        const modeTag = z.pricing_mode === "distance" && s.enable_distance_pricing
+          ? `(${Number(z.per_km_rate || s.delivery_per_km_rate || 0.6).toFixed(3)}/كم)`
+          : `(${AppCommon.formatPrice(z.fixed_fee, s)})`;
+        return `<option value="${z.id}" ${this.selectedImadaId === z.id ? "selected" : ""}>${AppCommon.pick(z, "name")} ${modeTag}</option>`;
+      })
+      .join("");
+
+    return `
+      <h3 style="margin:6px 0 12px;">🛍️ ${AppCommon.t("cart")}</h3>
+      ${cart
+        .map(
+          (i) => `
+        <div style="background:#fff;border-radius:14px;padding:10px;border:1px solid var(--border);display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          <img src="${i.image_url || "/uploads/products/tomatoes.png"}" style="width:52px;height:52px;border-radius:10px;object-fit:cover;" />
+          <div style="flex:1;">
+            <div style="font-weight:700;font-size:0.88rem;">${AppCommon.pick(i, "name")}</div>
+            <div style="color:var(--primary-dark);font-weight:700;font-size:0.82rem;">${AppCommon.formatPrice(i.price, s)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn btn-sm" onclick="MobileApp.qty(${i.product_id},-1)">-</button>
+            <strong>${i.quantity}</strong>
+            <button class="btn btn-sm" onclick="MobileApp.qty(${i.product_id},1)">+</button>
+          </div>
+        </div>`
+        )
+        .join("")}
+      <div style="background:#fff;border-radius:14px;padding:14px;border:1px solid var(--border);margin-top:12px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>${AppCommon.t("subtotal")}</span><strong>${AppCommon.formatPrice(sub, s)}</strong></div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>${AppCommon.t("deliveryFee")}</span><strong id="m-quote-fee">${dfee === 0 ? AppCommon.t("freeDelivery") : AppCommon.formatPrice(dfee, s)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:1.1rem;border-top:1px solid var(--border);padding-top:8px;"><span>${AppCommon.t("total")}</span><strong id="m-quote-total" style="color:var(--primary-dark);">${AppCommon.formatPrice(tot, s)}</strong></div>
+        <div id="m-quote-note" style="font-size:0.75rem;color:var(--muted);margin-top:4px;"></div>
+      </div>
+      <form onsubmit="MobileApp.placeOrder(event)" style="background:#fff;border-radius:14px;padding:14px;border:1px solid var(--border);margin-top:12px;">
+        ${s.enable_mornag_zones ? `<div style="font-size:0.8rem;font-weight:700;color:#065f46;margin-bottom:8px;">🚚 التوصيل في معتمدية مرناق (14 عمادة) — السعر قار</div>` : ""}
+        <div class="form-group"><label>${AppCommon.t("customerName")}</label><input id="mo-name" value="${user.name || ""}" required /></div>
+        <div class="form-group"><label>${AppCommon.t("phone")}</label><input id="mo-phone" value="${user.phone || ""}" required /></div>
+        ${
+          s.enable_mornag_zones
+            ? `<div class="form-group"><label>العمادة (مرناق)</label><select id="mo-imada" onchange="MobileApp.selectedImadaId=Number(this.value);MobileApp.refreshMobileQuote();">${imadaOptions}</select></div>`
+            : ""
+        }
+        ${
+          s.enable_gps_location
+            ? `<div class="form-group">
+                <button type="button" class="btn btn-sm btn-soft" style="width:100%;" onclick="MobileApp.detectGps()">📍 تحديد موقعي عبر GPS</button>
+                <div id="m-gps-status" style="font-size:0.76rem;color:var(--muted);margin-top:4px;">
+                  ${this.customerLat ? `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}` : "اختياري — أو اكتب العنوان"}
+                </div>
+              </div>`
+            : ""
+        }
+        <div class="form-group"><label>${AppCommon.t("address")}</label><input id="mo-addr" value="${user.address || ""}" required /></div>
+        ${s.enable_phone_confirmation ? `<div style="font-size:0.78rem;background:#fef3c7;color:#92400e;padding:8px;border-radius:10px;font-weight:700;margin-bottom:10px;">📞 سيتم تأكيد الطلبية عبر الهاتف بعد الإرسال.</div>` : ""}
+        <button class="btn btn-primary" style="width:100%;padding:12px;" type="submit">${AppCommon.t("placeOrder")}</button>
+      </form>
+    `;
+  },
+
+  detectGps() {
+    if (!navigator.geolocation) return;
+    const el = document.getElementById("m-gps-status");
+    if (el) el.textContent = "⏳ جاري تحديد الموقع...";
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        this.customerLat = pos.coords.latitude;
+        this.customerLng = pos.coords.longitude;
+        if (el) el.textContent = `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}`;
+        await this.refreshMobileQuote();
+      },
+      () => { if (el) el.textContent = "⚠️ تعذر تحديد الموقع، اكتب العنوان"; },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  },
+
+  async refreshMobileQuote() {
+    const cart = AppCommon.getCart();
+    if (!cart.length) return;
+    const sub = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const s = this.settings || {};
+    try {
+      const q = await AppCommon.api("/api/delivery/quote", {
+        method: "POST",
+        body: {
+          imada_id: s.enable_mornag_zones ? this.selectedImadaId : null,
+          subtotal: sub,
+          lat: s.enable_gps_location ? this.customerLat : null,
+          lng: s.enable_gps_location ? this.customerLng : null,
+        },
+      });
+      this.liveQuote = q;
+      const feeEl = document.getElementById("m-quote-fee");
+      const totEl = document.getElementById("m-quote-total");
+      const noteEl = document.getElementById("m-quote-note");
+      if (feeEl) feeEl.textContent = q.delivery_fee === 0 ? AppCommon.t("freeDelivery") : AppCommon.formatPrice(q.delivery_fee, s);
+      if (totEl) totEl.textContent = AppCommon.formatPrice(sub + q.delivery_fee, s);
+      if (noteEl) {
+        noteEl.textContent = q.mode === "distance" && q.distance_km
+          ? `المسافة ${q.distance_km} كم × ${Number(s.delivery_per_km_rate || 0.6).toFixed(3)} د.ت/كم`
+          : "السعر قار ومعتمد";
+      }
+    } catch {}
+  },
+
+  async placeOrder(e) {
+    e.preventDefault();
+    const cart = AppCommon.getCart();
+    const s = this.settings || {};
+    try {
+      const res = await AppCommon.api("/api/orders", {
+        method: "POST",
+        body: {
+          customer_name: document.getElementById("mo-name").value,
+          customer_phone: document.getElementById("mo-phone").value,
+          customer_address: document.getElementById("mo-addr").value,
+          imada_id: s.enable_mornag_zones ? this.selectedImadaId : null,
+          customer_lat: s.enable_gps_location ? this.customerLat : null,
+          customer_lng: s.enable_gps_location ? this.customerLng : null,
+          items: cart.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+        },
+      });
+      AppCommon.saveCart([]);
+      localStorage.setItem("fm_last_order", res.order.order_number);
+      AppCommon.toast(`${AppCommon.t("orderSuccess")} (${res.order.order_number})`);
+      this.setTab("orders");
+      await this.refresh();
+    } catch (err) {
+      AppCommon.toast(err.message, "error");
+    }
+  },
+
+  async renderOrders(box) {
+    const user = AppCommon.getUser();
+    const last = localStorage.getItem("fm_last_order") || "";
+    let listHtml = "";
+    if (user) {
+      try {
+        const res = await AppCommon.api("/api/orders/my");
+        listHtml = res.orders
+          .map(
+            (o) => `
+          <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--border);margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
+            <div style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${o.created_at} • ${AppCommon.formatPrice(o.total, this.settings)}</div>
+          </div>`
+          )
+          .join("");
+      } catch {}
+    }
+    box.innerHTML = `
+      <h3 style="margin:6px 0 12px;">📦 ${AppCommon.t("orders")}</h3>
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input id="m-track-num" value="${last}" placeholder="FM-..." style="flex:1;padding:9px;border-radius:10px;border:1px solid var(--border);" />
+        <button class="btn btn-primary btn-sm" onclick="MobileApp.trackOne()">${AppCommon.t("trackOrder")}</button>
+      </div>
+      <div id="m-track-res"></div>
+      ${listHtml}
+    `;
+  },
+
+  async trackOne() {
+    const num = document.getElementById("m-track-num").value.trim();
+    if (!num) return;
+    try {
+      const res = await AppCommon.api(`/api/orders/track/${encodeURIComponent(num)}`);
+      const o = res.order;
+      document.getElementById("m-track-res").innerHTML = `
+        <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--primary);margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
+          <div style="font-size:0.84rem;margin-top:6px;">${AppCommon.formatPrice(o.total, this.settings)}</div>
+        </div>`;
+    } catch (e) {
+      AppCommon.toast(e.message, "error");
+    }
+  },
+
+  renderAccount() {
+    const user = AppCommon.getUser();
+    if (user) {
+      return `
+        <div style="background:#fff;border-radius:16px;padding:18px;border:1px solid var(--border);">
+          <h3 style="margin-top:0;">👤 ${user.name}</h3>
+          <p style="color:var(--muted);margin:4px 0;">${user.email}</p>
+          <p style="margin:4px 0;">الدور: <strong>${user.role.toUpperCase()}</strong></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            ${user.role === "admin" ? `<button class="btn btn-primary" onclick="MobileApp.setTab('admin')">⚙️ فتح إدارة التطبيق</button>` : ""}
+            <button class="btn btn-danger" onclick="AppCommon.setAuth('',null);MobileApp.refresh()">${AppCommon.t("logout")}</button>
+          </div>
+        </div>`;
+    }
+    return `
+      <div style="background:#fff;border-radius:16px;padding:18px;border:1px solid var(--border);">
+        <h3 style="margin-top:0;">🔐 ${AppCommon.t("login")}</h3>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <button class="btn btn-sm btn-dark" onclick="MobileApp.quickLogin('admin@freshmarket.com','admin123')">🔑 ${AppCommon.t("adminDemo")}</button>
+          <button class="btn btn-sm btn-soft" onclick="MobileApp.quickLogin('user@freshmarket.com','user123')">🛒 ${AppCommon.t("customerDemo")}</button>
+        </div>
+        <form onsubmit="MobileApp.loginSubmit(event)">
+          <div class="form-group"><label>${AppCommon.t("email")}</label><input id="ml-email" type="email" required /></div>
+          <div class="form-group"><label>${AppCommon.t("password")}</label><input id="ml-pass" type="password" required /></div>
+          <button class="btn btn-primary" style="width:100%;" type="submit">${AppCommon.t("login")}</button>
+        </form>
+      </div>`;
+  },
+
+  async quickLogin(email, password) {
+    try {
+      const res = await AppCommon.api("/api/auth/login", { method: "POST", body: { email, password } });
+      AppCommon.setAuth(res.token, res.user);
+      AppCommon.toast(`مرحباً ${res.user.name}`);
+      await this.refresh();
+    } catch (e) {
+      AppCommon.toast(e.message, "error");
+    }
+  },
+
+  async loginSubmit(e) {
+    e.preventDefault();
+    await this.quickLogin(document.getElementById("ml-email").value, document.getElementById("ml-pass").value);
+  },
+
+  // Mobile Admin Sub-View
+  renderAdmin() {
+    const k = this.adminAnalytics ? this.adminAnalytics.kpis : { today_revenue: 0, pending_orders: 0, low_stock_count: 0 };
+    return `
+      <h3 style="margin:6px 0 10px;">⚙️ إدارة المتجر من الهاتف</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
+        <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">مبيعات اليوم</div><div style="font-weight:800;color:var(--primary-dark);">${AppCommon.formatPrice(k.today_revenue, this.settings)}</div></div>
+        <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">قيد التنفيذ</div><div style="font-weight:800;color:var(--warning);">${k.pending_orders}</div></div>
+        <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">نقص مخزون</div><div style="font-weight:800;color:var(--danger);">${k.low_stock_count}</div></div>
+      </div>
+
+      <div style="display:flex;gap:6px;margin-bottom:12px;">
+        <button class="btn btn-sm ${this.adminSubTab === "orders" ? "btn-primary" : ""}" onclick="MobileApp.adminSubTab='orders';MobileApp.render()">📦 الطلبات</button>
+        <button class="btn btn-sm ${this.adminSubTab === "products" ? "btn-primary" : ""}" onclick="MobileApp.adminSubTab='products';MobileApp.render()">🥦 المنتجات</button>
+        <button class="btn btn-sm ${this.adminSubTab === "store" ? "btn-primary" : ""}" onclick="MobileApp.adminSubTab='store';MobileApp.render()">🏪 المتجر</button>
+      </div>
+
+      ${this.adminSubTab === "orders" ? this.renderMobileAdminOrders() : ""}
+      ${this.adminSubTab === "products" ? this.renderMobileAdminProducts() : ""}
+      ${this.adminSubTab === "store" ? this.renderMobileAdminStore() : ""}
+    `;
+  },
+
+  renderMobileAdminOrders() {
+    return this.adminOrders
+      .map(
+        (o) => `
+      <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--border);margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong>${o.order_number}</strong>
+          <strong>${AppCommon.formatPrice(o.total, this.settings)}</strong>
+        </div>
+        <div style="font-size:0.8rem;color:var(--muted);margin:4px 0;">
+          ${o.customer_name} • <a href="tel:${o.customer_phone}" style="color:var(--primary-dark);font-weight:700;">📞 ${o.customer_phone}</a>
+          ${o.imada_name_ar ? ` • 📍 ${o.imada_name_ar}` : ""}
+        </div>
+        <div style="display:flex;gap:6px;margin:6px 0;">
+          <button class="btn btn-sm ${o.phone_confirmed ? "btn-soft" : ""}" onclick="MobileApp.togglePhoneConfirm(${o.id})">${o.phone_confirmed ? "✅ مؤكد هاتفياً" : "📞 تأكيد هاتفي"}</button>
+          ${o.customer_lat && o.customer_lng ? `<a class="btn btn-sm" target="_blank" href="https://maps.google.com/?q=${o.customer_lat},${o.customer_lng}">🗺️ GPS</a>` : ""}
+        </div>
+        <select onchange="MobileApp.updateOrderStatus(${o.id}, this.value)" style="width:100%;padding:7px;border-radius:10px;border:1px solid var(--border);font-weight:700;margin-top:4px;">
+          ${["new", "preparing", "delivering", "completed", "cancelled"]
+            .map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${AppCommon.t("status_" + st)}</option>`)
+            .join("")}
+        </select>
+      </div>`
+      )
+      .join("");
+  },
+
+  async updateOrderStatus(id, status) {
+    await AppCommon.api(`/api/admin/orders/${id}/status`, { method: "PATCH", body: { status } });
+    AppCommon.toast("تم تحديث الحالة");
+    await this.loadAdminData();
+    this.render();
+  },
+
+  async togglePhoneConfirm(id) {
+    await AppCommon.api(`/api/admin/orders/${id}/phone-confirm`, { method: "PATCH" });
+    AppCommon.toast("تم تحديث التأكيد الهاتفي");
+    await this.loadAdminData();
+    this.render();
+  },
+
+  renderMobileAdminProducts() {
+    return `
+      <button class="btn btn-primary" style="width:100%;margin-bottom:10px;" onclick="MobileApp.openQuickProductModal()">+ إضافة منتج جديد</button>
+      ${this.products
+        .map(
+          (p) => `
+        <div style="background:#fff;border-radius:14px;padding:10px;border:1px solid var(--border);display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          <img src="${p.image_url}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;" />
+          <div style="flex:1;">
+            <div style="font-weight:700;font-size:0.88rem;">${AppCommon.pick(p, "name")}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">${AppCommon.formatPrice(p.discount_price ?? p.price, this.settings)} • مخزون: ${p.stock}</div>
+          </div>
+          <button class="btn btn-sm" onclick="MobileApp.openQuickProductModal(${p.id})">✏️</button>
+        </div>`
+        )
+        .join("")}
+    `;
+  },
+
+  openQuickProductModal(pid = null) {
+    const p = pid ? this.products.find((x) => x.id === pid) : null;
+    const catOpts = this.categories.map((c) => `<option value="${c.id}" ${p && p.category_id === c.id ? "selected" : ""}>${c.icon} ${c.name_ar}</option>`).join("");
+    document.getElementById("m-modal-body").innerHTML = `
+      <h3 style="margin-top:0;">${p ? AppCommon.t("editProduct") : AppCommon.t("addProduct")}</h3>
+      <form onsubmit="MobileApp.saveMobileProduct(event, ${p ? p.id : "null"})">
+        <div class="form-group"><label>القسم</label><select id="mp-cat">${catOpts}</select></div>
+        <div class="form-group"><label>الاسم (عربي)</label><input id="mp-nar" value="${p ? p.name_ar : ""}" required /></div>
+        <div class="form-group"><label>Nom (FR)</label><input id="mp-nfr" value="${p ? p.name_fr : ""}" required /></div>
+        <div class="form-grid">
+          <div class="form-group"><label>السعر (0.000)</label><input id="mp-price" type="number" step="0.001" value="${p ? Number(p.price).toFixed(3) : ""}" required /></div>
+          <div class="form-group"><label>العرض (0.000)</label><input id="mp-disc" type="number" step="0.001" value="${p && p.discount_price !== null ? Number(p.discount_price).toFixed(3) : ""}" /></div>
+          <div class="form-group"><label>المخزون</label><input id="mp-stock" type="number" value="${p ? p.stock : 20}" required /></div>
+        </div>
+        <div class="form-group"><label>الرمز الشريطي / QR CODE</label><input id="mp-barcode" style="font-family:monospace;" value="${p ? (p.barcode || "") : ""}" placeholder="619..." /></div>
+        <div class="form-group"><label>صورة</label><input id="mp-img" value="${p ? p.image_url : "/uploads/products/tomatoes.png"}" /></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" type="submit">${AppCommon.t("save")}</button>
+          <button class="btn" type="button" onclick="MobileApp.closeModal()">${AppCommon.t("cancel")}</button>
+        </div>
+      </form>`;
+    document.getElementById("m-modal").classList.add("open");
+  },
+
+  async saveMobileProduct(e, pid) {
+    e.preventDefault();
+    const d = document.getElementById("mp-disc").value.trim();
+    const body = {
+      category_id: Number(document.getElementById("mp-cat").value),
+      name_ar: document.getElementById("mp-nar").value,
+      name_fr: document.getElementById("mp-nfr").value,
+      price: Number(document.getElementById("mp-price").value),
+      discount_price: d ? Number(d) : null,
+      stock: Number(document.getElementById("mp-stock").value),
+      barcode: document.getElementById("mp-barcode").value.trim(),
+      image_url: document.getElementById("mp-img").value,
+      unit_ar: "1 كغ",
+      unit_fr: "1 kg",
+      is_active: 1,
+    };
+    if (pid) await AppCommon.api(`/api/admin/products/${pid}`, { method: "PUT", body });
+    else await AppCommon.api("/api/admin/products", { method: "POST", body });
+    this.closeModal();
+    AppCommon.toast("تم الحفظ");
+    await this.refresh();
+  },
+
+  renderMobileAdminStore() {
+    const s = this.settings;
+    const fonts = ["Cairo", "Tajawal", "Almarai", "Readex Pro", "Changa", "Segoe UI"];
+    const fontOpts = fonts
+      .map((f) => `<option value="${f}" ${s.font_family === f ? "selected" : ""}>${f}</option>`)
+      .join("");
+    const bgImagesText = AppCommon.parseBgImages(s.bg_images).join("\n");
+    return `
+      <form onsubmit="MobileApp.saveMobileStore(event)" style="background:#fff;border-radius:14px;padding:14px;border:1px solid var(--border);">
+        <div class="form-grid">
+          <div class="form-group"><label>نوع الثيم الخلفي</label>
+            <select id="ms-bgmode">
+              <option value="color" ${(s.bg_mode || "color") === "color" ? "selected" : ""}>لون</option>
+              <option value="image" ${s.bg_mode === "image" ? "selected" : ""}>صورة</option>
+              <option value="slideshow" ${s.bg_mode === "slideshow" ? "selected" : ""}>صور متغيرة</option>
+            </select>
+          </div>
+          <div class="form-group"><label>لون الخلفية</label><input id="ms-bgcol" value="${s.bg_color || "#f8fafc"}" /></div>
+          <div class="form-group"><label>شفافية التناسق (0-0.95)</label><input id="ms-bgop" type="number" step="0.05" min="0" max="0.95" value="${s.bg_overlay_opacity ?? 0.78}" /></div>
+        </div>
+        <div class="form-group"><label>صورة الخلفية الثابتة (رابط)</label><input id="ms-bgimg" value="${s.bg_image_url || ""}" placeholder="/uploads/branding/..." /></div>
+        <div class="form-group"><label>مجموعة صور متغيرة (رابط في كل سطر)</label><textarea id="ms-bgimgs" rows="2">${bgImagesText}</textarea></div>
+        <div class="form-grid">
+          <div class="form-group"><label>أيقونة الشعار</label><input id="ms-lemoji" value="${s.logo_emoji || "🛒"}" /></div>
+          <div class="form-group"><label>نوع الخط (الكتابة)</label><select id="ms-font">${fontOpts}</select></div>
+        </div>
+        <div class="form-group"><label>صورة الشعار (رابط)</label><input id="ms-lurl" value="${s.logo_url || ""}" placeholder="اختياري" /></div>
+        <div class="form-group"><label>اسم المتجر (عربي)</label><input id="ms-nar" value="${s.store_name_ar}" required /></div>
+        <div class="form-group"><label>Nom (FR)</label><input id="ms-nfr" value="${s.store_name_fr}" required /></div>
+        <div class="form-group"><label>الشعار اللفظي (عربي)</label><input id="ms-tar" value="${s.tagline_ar || ""}" /></div>
+        <div class="form-group"><label>Slogan (FR)</label><input id="ms-tfr" value="${s.tagline_fr || ""}" /></div>
+        <div class="form-group"><label>شريط الإعلان (عربي)</label><input id="ms-aar" value="${s.announcement_ar}" /></div>
+        <div class="form-group"><label>Bandeau (FR)</label><input id="ms-afr" value="${s.announcement_fr || ""}" /></div>
+        <div class="form-group"><label>عنوان الترحيب (عربي)</label><input id="ms-htar" value="${s.hero_title_ar || ""}" /></div>
+        <div class="form-group"><label>نص زر السلة (عربي)</label><input id="ms-atcar" value="${s.add_to_cart_label_ar || "أضف للسلة"}" /></div>
+        <div class="form-grid">
+          <div class="form-group"><label>العملة (عربي)</label><input id="ms-car" value="${s.currency_ar || "د.ت"}" /></div>
+          <div class="form-group"><label>رسوم التوصيل القارة</label><input id="ms-dfee" type="number" step="0.001" value="${Number(s.delivery_fee).toFixed(3)}" required /></div>
+          <div class="form-group"><label>سعر الكم (د.ت/كم)</label><input id="ms-kmrate" type="number" step="0.001" value="${Number(s.delivery_per_km_rate ?? 0.6).toFixed(3)}" required /></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:0.8rem;">
+          <label><input id="ms-dzones" type="checkbox" ${s.enable_mornag_zones ? "checked" : ""} /> عمادات مرناق (14)</label>
+          <label><input id="ms-dgps" type="checkbox" ${s.enable_gps_location ? "checked" : ""} /> تفعيل GPS</label>
+          <label><input id="ms-ddist" type="checkbox" ${s.enable_distance_pricing ? "checked" : ""} /> تسعير المسافة</label>
+          <label><input id="ms-dphone" type="checkbox" ${s.enable_phone_confirmation ? "checked" : ""} /> تأكيد هاتفي</label>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>اللون الرئيسي</label><input id="ms-color" type="color" value="${s.primary_color || "#16a34a"}" /></div>
+          <div class="form-group"><label>حالة المتجر</label>
+            <select id="ms-open"><option value="1" ${s.is_open ? "selected" : ""}>مفتوح</option><option value="0" ${!s.is_open ? "selected" : ""}>مغلق</option></select>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" type="submit">${AppCommon.t("save")}</button>
+      </form>`;
+  },
+
+  async saveMobileStore(e) {
+    e.preventDefault();
+    await AppCommon.api("/api/admin/store/settings", {
+      method: "PUT",
+      body: {
+        bg_mode: document.getElementById("ms-bgmode").value,
+        bg_color: document.getElementById("ms-bgcol").value.trim(),
+        bg_overlay_opacity: Number(document.getElementById("ms-bgop").value || 0.78),
+        bg_image_url: document.getElementById("ms-bgimg").value.trim(),
+        bg_images: JSON.stringify(AppCommon.parseBgImages(document.getElementById("ms-bgimgs").value)),
+        logo_emoji: document.getElementById("ms-lemoji").value,
+        logo_url: document.getElementById("ms-lurl").value.trim(),
+        font_family: document.getElementById("ms-font").value,
+        store_name_ar: document.getElementById("ms-nar").value,
+        store_name_fr: document.getElementById("ms-nfr").value,
+        tagline_ar: document.getElementById("ms-tar").value,
+        tagline_fr: document.getElementById("ms-tfr").value,
+        announcement_ar: document.getElementById("ms-aar").value,
+        announcement_fr: document.getElementById("ms-afr").value,
+        hero_title_ar: document.getElementById("ms-htar").value,
+        add_to_cart_label_ar: document.getElementById("ms-atcar").value,
+        currency_ar: document.getElementById("ms-car").value,
+        delivery_fee: Number(document.getElementById("ms-dfee").value),
+        delivery_per_km_rate: Number(document.getElementById("ms-kmrate").value),
+        enable_mornag_zones: document.getElementById("ms-dzones").checked ? 1 : 0,
+        enable_gps_location: document.getElementById("ms-dgps").checked ? 1 : 0,
+        enable_distance_pricing: document.getElementById("ms-ddist").checked ? 1 : 0,
+        enable_phone_confirmation: document.getElementById("ms-dphone").checked ? 1 : 0,
+        primary_color: document.getElementById("ms-color").value,
+        is_open: Number(document.getElementById("ms-open").value),
+      },
+    });
+    AppCommon.toast("تم التحديث");
+    await this.refresh();
+  },
+
+  closeModal() {
+    document.getElementById("m-modal").classList.remove("open");
+  },
+};
+
+MobileApp.init();
