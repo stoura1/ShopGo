@@ -198,7 +198,18 @@ const MobileApp = {
       el.textContent = AppCommon.t(el.getAttribute("data-t"));
     });
     const cartCount = AppCommon.getCart().reduce((s, i) => s + i.quantity, 0);
-    document.getElementById("m-cart-badge").textContent = cartCount;
+    const badgeEl = document.getElementById("m-cart-badge");
+    if (badgeEl) badgeEl.textContent = cartCount;
+
+    const user = AppCommon.getUser();
+    const accLabel = document.getElementById("m-top-account-label");
+    if (accLabel) {
+      accLabel.textContent = user && user.name ? user.name.split(" ")[0] : AppCommon.t("account");
+    }
+    const topCartBtn = document.getElementById("m-top-cart-btn");
+    const topAccBtn = document.getElementById("m-top-account-btn");
+    if (topCartBtn) topCartBtn.classList.toggle("active", this.tab === "cart");
+    if (topAccBtn) topAccBtn.classList.toggle("active", this.tab === "account");
   },
 
   setTab(tab) {
@@ -206,6 +217,10 @@ const MobileApp = {
     document.querySelectorAll(".mobile-nav-item").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
+    const topCartBtn = document.getElementById("m-top-cart-btn");
+    const topAccBtn = document.getElementById("m-top-account-btn");
+    if (topCartBtn) topCartBtn.classList.toggle("active", tab === "cart");
+    if (topAccBtn) topAccBtn.classList.toggle("active", tab === "account");
     this.render();
   },
 
@@ -231,24 +246,21 @@ const MobileApp = {
       <div class="mobile-product-card">
         <div class="mobile-product-img-wrap" onclick="MobileApp.openProductModal(${p.id})">
           <img src="${p.image_url || "/uploads/products/tomatoes.png"}" alt="${AppCommon.pick(p, "name")}" loading="lazy" />
-          ${hasDisc ? `<span class="discount-tag" style="font-size:0.7rem;">-${Math.round(((p.price - p.discount_price) / p.price) * 100)}%</span>` : ""}
+          ${hasDisc ? `<span class="discount-tag" style="font-size:0.65rem;padding:2px 6px;">-${Math.round(((p.price - p.discount_price) / p.price) * 100)}%</span>` : ""}
         </div>
-        <div style="padding:10px;display:flex;flex-direction:column;flex:1;gap:4px;">
-          <div style="font-weight:700;font-size:0.88rem;line-height:1.25;cursor:pointer;" onclick="MobileApp.openProductModal(${p.id})">${AppCommon.pick(p, "name")}</div>
-          <div style="font-size:0.74rem;color:var(--muted);display:flex;justify-content:space-between;align-items:center;">
-            <span>${AppCommon.pick(p, "unit")}</span>
-            ${p.barcode ? `<span style="font-family:monospace;cursor:pointer;color:var(--primary-dark);" onclick="MobileApp.showQr(${p.id}, '${p.barcode}')">📷 QR</span>` : ""}
-          </div>
-          <div style="margin-top:auto;display:flex;align-items:baseline;gap:6px;">
-            <strong style="color:var(--primary-dark);font-size:0.95rem;">${AppCommon.formatPrice(price, this.settings)}</strong>
-            ${hasDisc ? `<small style="text-decoration:line-through;color:var(--muted);font-size:0.75rem;">${AppCommon.formatPrice(p.price, this.settings)}</small>` : ""}
+        <div class="mobile-product-body">
+          <div class="mobile-product-title" onclick="MobileApp.openProductModal(${p.id})">${AppCommon.pick(p, "name")}</div>
+          <div style="font-size:0.68rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${AppCommon.pick(p, "unit")}</div>
+          <div style="margin-top:auto;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;">
+            <strong style="color:var(--primary-dark);font-size:0.84rem;">${AppCommon.formatPrice(price, this.settings)}</strong>
+            ${hasDisc ? `<small style="text-decoration:line-through;color:var(--muted);font-size:0.68rem;">${AppCommon.formatPrice(p.price, this.settings)}</small>` : ""}
           </div>
           ${
             p.stock <= 0
-              ? `<button class="btn btn-sm" disabled>${AppCommon.t("outOfStock")}</button>`
+              ? `<button class="btn btn-sm" style="padding:5px 4px;font-size:0.72rem;width:100%;" disabled>${AppCommon.t("outOfStock")}</button>`
               : inCart
-              ? `<div class="qty-stepper" style="margin-top:4px;"><button onclick="MobileApp.qty(${p.id},-1)">-</button><span>${inCart.quantity}</span><button onclick="MobileApp.qty(${p.id},1)">+</button></div>`
-              : `<button class="btn btn-sm btn-primary" style="margin-top:4px;" onclick="MobileApp.add(${p.id})">+ ${AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label")}</button>`
+              ? `<div class="qty-stepper" style="margin-top:4px;padding:2px;"><button style="width:26px;height:26px;" onclick="MobileApp.qty(${p.id},-1)">-</button><span style="font-size:0.8rem;">${inCart.quantity}</span><button style="width:26px;height:26px;" onclick="MobileApp.qty(${p.id},1)">+</button></div>`
+              : `<button class="btn btn-sm btn-primary" style="margin-top:4px;padding:5px 6px;font-size:0.72rem;width:100%;" onclick="MobileApp.add(${p.id})">+ ${AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label")}</button>`
           }
         </div>
       </div>`;

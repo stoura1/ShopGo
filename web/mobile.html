@@ -12,23 +12,32 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=3" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=4" />
 </head>
 <body class="mobile-app-body" style="background:transparent;">
   <div class="mobile-shell">
     <!-- Top App Bar -->
     <header class="mobile-app-header">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;" onclick="MobileApp.setTab('home')">
           <img id="m-brand-icon" src="/static/icons/icon-192.png" class="mobile-app-logo" alt="ShopGo" />
           <div style="min-width:0;">
-            <div id="m-store-name" style="font-weight:800;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ShopGo</div>
-            <div id="m-store-sub" style="font-size:0.74rem;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            <div id="m-store-name" style="font-weight:800;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ShopGo</div>
+            <div id="m-store-sub" style="font-size:0.7rem;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button id="m-install-btn" class="btn btn-sm" style="display:none;background:#fff;color:var(--primary-dark);" onclick="MobileApp.promptInstall()">📲 تثبيت</button>
-          <button class="btn btn-sm" style="background:rgba(255,255,255,0.2);border:none;color:#fff;" onclick="MobileApp.toggleLang()">AR/FR</button>
+        <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+          <button id="m-install-btn" class="mobile-top-action-btn" style="display:none;background:#fff;color:var(--primary-dark);" onclick="MobileApp.promptInstall()">📲</button>
+          <button id="m-top-account-btn" class="mobile-top-action-btn" onclick="MobileApp.setTab('account')">
+            <span>👤</span>
+            <span id="m-top-account-label" data-t="account">حسابي</span>
+          </button>
+          <button id="m-top-cart-btn" class="mobile-top-action-btn" onclick="MobileApp.setTab('cart')">
+            <span>🛍️</span>
+            <span data-t="cart">السلة</span>
+            <strong id="m-cart-badge" class="mobile-cart-pill-count">0</strong>
+          </button>
+          <button class="mobile-top-action-btn" onclick="MobileApp.toggleLang()">AR/FR</button>
         </div>
       </div>
       <div style="margin-top:10px;">
@@ -48,10 +57,6 @@
         <span style="font-size:1.25rem;">🗂️</span>
         <span data-t="categories">الأقسام</span>
       </button>
-      <button class="mobile-nav-item" data-tab="cart" onclick="MobileApp.setTab('cart')">
-        <span style="font-size:1.25rem;">🛍️</span>
-        <span><span data-t="cart">السلة</span> (<strong id="m-cart-badge">0</strong>)</span>
-      </button>
       <button class="mobile-nav-item" data-tab="orders" onclick="MobileApp.setTab('orders')">
         <span style="font-size:1.25rem;">📦</span>
         <span data-t="orders">الطلبات</span>
@@ -60,10 +65,6 @@
         <span style="font-size:1.25rem;">⚙️</span>
         <span data-t="admin">الإدارة</span>
       </button>
-      <button class="mobile-nav-item" data-tab="account" onclick="MobileApp.setTab('account')">
-        <span style="font-size:1.25rem;">👤</span>
-        <span data-t="account">حسابي</span>
-      </button>
     </nav>
   </div>
 
@@ -71,7 +72,7 @@
     <div id="m-modal-body" class="modal-card"></div>
   </div>
 
-  <script src="/static/js/common.js?v=3"></script>
-  <script src="/static/js/mobile.js?v=3"></script>
+  <script src="/static/js/common.js?v=4"></script>
+  <script src="/static/js/mobile.js?v=4"></script>
 </body>
 </html>
