@@ -513,18 +513,19 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
 
 /* Mobile App Shell */
 .mobile-app-body {
-  background: var(--bg);
+  background: #e2e8f0;
   overflow-x: clip;
   touch-action: pan-y;
 }
 .mobile-shell {
   width: 100%;
-  max-width: 100%;
-  margin: 0;
+  max-width: 430px;
+  margin: 0 auto;
   min-height: 100vh;
-  background: transparent;
+  background: #f8fafc;
   padding-bottom: calc(82px + env(safe-area-inset-bottom));
   overflow-x: clip;
+  box-shadow: 0 0 30px rgba(15, 23, 42, 0.08);
 }
 .mobile-app-header {
   position: sticky;
@@ -550,14 +551,14 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
 }
 .mobile-products-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   width: 100%;
   touch-action: pan-y;
 }
 .mobile-product-card {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 14px;
   border: 1px solid var(--border);
   overflow: hidden;
   display: flex;
@@ -565,35 +566,40 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
   min-width: 0;
   overflow-wrap: anywhere;
   touch-action: pan-y;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
 }
 .mobile-product-body {
-  padding: 7px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   flex: 1;
-  gap: 3px;
+  gap: 5px;
+  min-width: 0;
 }
 .mobile-product-title {
   font-weight: 700;
-  font-size: 0.78rem;
-  line-height: 1.25;
+  font-size: 0.92rem;
+  line-height: 1.35;
+  color: #0f172a;
   cursor: pointer;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  min-height: 2.5em;
+  min-height: 2.7em;
 }
 .mobile-top-action-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  padding: 5px 8px;
+  height: 34px;
+  padding: 0 9px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.18);
   color: #fff;
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -606,7 +612,7 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
 .mobile-cart-pill-count {
   background: var(--accent);
   color: #fff;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 800;
   min-width: 18px;
   height: 18px;
@@ -636,9 +642,9 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
 .mobile-bottom-nav {
   position: fixed;
   bottom: 0;
-  left: 0;
-  right: 0;
-  width: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(430px, 100%);
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: flex;
@@ -1080,23 +1086,23 @@ th { background: #f8fafc; font-weight: 700; color: #334155; }
   .shop-layout { grid-template-columns: 1fr; }
   .shop-main { min-width: 0; max-width: 100%; }
   .shop-sidebar { order: 2; min-width: 0; }
-  .boutique-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; touch-action: pan-y; }
+  .boutique-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; touch-action: pan-y; }
   .boutique-card { min-width: 0; touch-action: pan-y; }
-  .boutique-card-body { padding: 7px; gap: 3px; }
+  .boutique-card-body { padding: 10px; gap: 5px; }
   .boutique-prod-title {
-    font-size: 0.78rem;
-    line-height: 1.25;
+    font-size: 0.9rem;
+    line-height: 1.3;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
-  .boutique-price-now { font-size: 0.86rem; }
+  .boutique-price-now { font-size: 0.98rem; }
   .boutique-img-box { height: auto; aspect-ratio: 1 / 1; touch-action: pan-y; }
   .boutique-img-box img { touch-action: pan-y; -webkit-user-drag: none; }
   .boutique-header-main { gap: 10px; padding: 10px 0; }
   .boutique-search { min-width: 100%; order: 3; }
-  .container { padding: 0 8px; }
+  .container { padding: 0 10px; }
   input, select, textarea { font-size: 16px; }
 }
 

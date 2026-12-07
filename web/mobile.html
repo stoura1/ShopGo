@@ -12,9 +12,9 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=4" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=5" />
 </head>
-<body class="mobile-app-body" style="background:transparent;">
+<body class="mobile-app-body">
   <div class="mobile-shell">
     <!-- Top App Bar -->
     <header class="mobile-app-header">
@@ -34,7 +34,6 @@
           </button>
           <button id="m-top-cart-btn" class="mobile-top-action-btn" onclick="MobileApp.setTab('cart')">
             <span>🛍️</span>
-            <span data-t="cart">السلة</span>
             <strong id="m-cart-badge" class="mobile-cart-pill-count">0</strong>
           </button>
           <button class="mobile-top-action-btn" onclick="MobileApp.toggleLang()">AR/FR</button>
@@ -45,7 +44,7 @@
       </div>
     </header>
 
-    <main id="m-content" style="padding:8px 8px 20px;width:100%;"></main>
+    <main id="m-content" style="padding:10px 10px 20px;width:100%;"></main>
 
     <!-- Bottom Tab Navigation -->
     <nav class="mobile-bottom-nav">
@@ -72,7 +71,7 @@
     <div id="m-modal-body" class="modal-card"></div>
   </div>
 
-  <script src="/static/js/common.js?v=4"></script>
-  <script src="/static/js/mobile.js?v=4"></script>
+  <script src="/static/js/common.js?v=5"></script>
+  <script src="/static/js/mobile.js?v=5"></script>
 </body>
 </html>
