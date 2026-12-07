@@ -42,11 +42,16 @@ const StoreApp = {
     });
     if (!this._scrollBound) {
       this._scrollBound = true;
-      window.addEventListener("scroll", () => {
+      const onScrollCheck = () => {
         if (!this.hasMore || this.loadingMore) return;
-        const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 500;
-        if (nearBottom) this.loadMoreProducts();
-      }, { passive: true });
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        const docHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        if (window.innerHeight + scrollTop >= docHeight - 700) {
+          this.loadMoreProducts();
+        }
+      };
+      window.addEventListener("scroll", onScrollCheck, { passive: true });
+      document.addEventListener("scroll", onScrollCheck, { passive: true });
     }
     this.setupInfiniteScroll();
     await this.refreshAll();
@@ -163,7 +168,7 @@ const StoreApp = {
           this.loadMoreProducts();
         }
       },
-      { rootMargin: "350px" }
+      { rootMargin: "650px 0px" }
     );
     this._observer.observe(sentinel);
   },

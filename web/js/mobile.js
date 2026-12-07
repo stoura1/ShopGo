@@ -41,11 +41,16 @@ const MobileApp = {
     });
     if (!this._scrollBound) {
       this._scrollBound = true;
-      window.addEventListener("scroll", () => {
+      const onScrollCheck = () => {
         if (this.tab !== "home" || !this.hasMore || this.loadingMore) return;
-        const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 450;
-        if (nearBottom) this.loadMoreProducts();
-      }, { passive: true });
+        const scrollTop = window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+        const docHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        if (window.innerHeight + scrollTop >= docHeight - 650) {
+          this.loadMoreProducts();
+        }
+      };
+      window.addEventListener("scroll", onScrollCheck, { passive: true });
+      document.addEventListener("scroll", onScrollCheck, { passive: true });
     }
     await this.refresh();
   },
@@ -158,7 +163,7 @@ const MobileApp = {
           this.loadMoreProducts();
         }
       },
-      { rootMargin: "320px" }
+      { rootMargin: "600px 0px" }
     );
     this._observer.observe(sentinel);
     this.updateInfiniteStatus();
@@ -281,8 +286,8 @@ const MobileApp = {
     const bannersHtml = this.banners
       .map(
         (b) => `
-      <div class="banner-card" style="background:${b.bg_gradient};padding:16px;min-height:118px;margin-bottom:10px;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts(false).then(()=>MobileApp.render());">
-        <div>
+      <div class="banner-card" style="background:${b.bg_gradient};padding:14px;min-height:110px;margin-bottom:10px;max-width:100%;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts(false).then(()=>MobileApp.render());">
+        <div style="min-width:0;flex:1;">
           <span class="banner-badge">${AppCommon.pick(b, "badge")}</span>
           <h3 style="margin:0 0 4px;font-size:1.05rem;">${AppCommon.pick(b, "title")}</h3>
           <p style="font-size:0.78rem;margin:0;">${AppCommon.pick(b, "subtitle")}</p>
