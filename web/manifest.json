@@ -1,6 +1,6 @@
 {
-  "name": "FreshMarket Grocery & Admin",
-  "short_name": "FreshMarket",
+  "name": "ShopGo",
+  "short_name": "ShopGo",
   "start_url": "/mobile",
   "display": "standalone",
   "background_color": "#f8fafc",
@@ -10,12 +10,14 @@
     {
       "src": "/static/icons/icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "/static/icons/icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

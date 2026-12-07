@@ -21,7 +21,7 @@ class FreshMarketApp extends StatelessWidget {
     final state = context.watch<AppState>();
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'FreshMarket',
+      title: 'ShopGo',
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
       builder: (context, child) => Directionality(
         textDirection: state.isAr ? TextDirection.rtl : TextDirection.ltr,
@@ -55,7 +55,7 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('${state.settings?.logoEmoji ?? '🛒'} ${state.isAr ? (state.settings?.storeNameAr ?? 'سوق الطازج') : (state.settings?.storeNameFr ?? 'FreshMarket')}'),
+        title: Text('${state.settings?.logoEmoji ?? '🛒'} ${state.isAr ? (state.settings?.storeNameAr ?? 'ShopGo') : (state.settings?.storeNameFr ?? 'ShopGo')}'),
         actions: [
           TextButton(onPressed: state.toggleLang, child: Text(state.isAr ? 'FR' : 'عربي')),
         ],

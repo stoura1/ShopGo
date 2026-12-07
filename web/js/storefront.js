@@ -12,9 +12,13 @@ const StoreApp = {
   viewMode: "grid",
   searchQuery: "",
   page: 1,
-  perPage: 36,
+  perPage: 24,
   totalProducts: 0,
   totalPages: 1,
+  hasMore: true,
+  loadingMore: false,
+  _observer: null,
+  _scrollBound: false,
   bannerIndex: 0,
   bannerTimer: null,
   deliveryZones: [],
@@ -34,8 +38,17 @@ const StoreApp = {
     document.getElementById("search-input").addEventListener("input", (e) => {
       this.searchQuery = e.target.value.trim();
       this.page = 1;
-      this.loadProducts();
+      this.loadProducts(false);
     });
+    if (!this._scrollBound) {
+      this._scrollBound = true;
+      window.addEventListener("scroll", () => {
+        if (!this.hasMore || this.loadingMore) return;
+        const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 500;
+        if (nearBottom) this.loadMoreProducts();
+      }, { passive: true });
+    }
+    this.setupInfiniteScroll();
     await this.refreshAll();
   },
 
@@ -62,14 +75,18 @@ const StoreApp = {
       this.selectedImadaId = this.deliveryZones[0].id;
     }
     AppCommon.applyTheme(this.settings);
-    await this.loadProducts();
+    await this.loadProducts(false);
     this.renderHeaderAndSettings();
     this.renderBanners();
     this.renderNavigationAndSidebar();
     this.renderCart();
   },
 
-  async loadProducts() {
+  async loadProducts(append = false) {
+    if (!append) {
+      this.page = 1;
+      this.hasMore = true;
+    }
     const params = new URLSearchParams();
     if (this.selectedCategoryId) params.set("category_id", this.selectedCategoryId);
     if (this.searchQuery) params.set("q", this.searchQuery);
@@ -81,12 +98,74 @@ const StoreApp = {
     params.set("per_page", this.perPage);
 
     const res = await AppCommon.api(`/api/products?${params.toString()}`);
-    this.products = res.products;
-    this.totalProducts = res.total ?? res.products.length;
+    const fetched = res.products || [];
+    this.totalProducts = res.total ?? fetched.length;
     this.totalPages = res.total_pages ?? 1;
-    this.renderProducts();
-    this.renderPagination();
+
+    if (append) {
+      const existingIds = new Set(this.products.map((p) => p.id));
+      const newOnes = fetched.filter((p) => !existingIds.has(p.id));
+      this.products = this.products.concat(newOnes);
+      this.hasMore = this.page < this.totalPages && fetched.length > 0;
+      const grid = document.getElementById("products-grid");
+      if (grid && newOnes.length) {
+        grid.insertAdjacentHTML("beforeend", newOnes.map((p) => this.renderProductCardHtml(p)).join(""));
+      }
+    } else {
+      this.products = fetched;
+      this.hasMore = this.page < this.totalPages && fetched.length > 0;
+      this.renderProducts();
+    }
+    this.updateInfiniteStatus();
     this.updateResultsSummary();
+  },
+
+  async loadMoreProducts() {
+    if (this.loadingMore || !this.hasMore) return;
+    this.loadingMore = true;
+    this.updateInfiniteStatus();
+    try {
+      this.page += 1;
+      await this.loadProducts(true);
+    } catch {
+      this.page = Math.max(1, this.page - 1);
+    } finally {
+      this.loadingMore = false;
+      this.updateInfiniteStatus();
+    }
+  },
+
+  updateInfiniteStatus() {
+    const el = document.getElementById("infinite-scroll-sentinel");
+    if (!el) return;
+    const isAr = AppCommon.getLang() === "ar";
+    if (this.loadingMore) {
+      el.textContent = isAr ? "⏳ جاري تحميل المزيد من المنتجات..." : "⏳ Chargement des produits...";
+    } else if (!this.products.length) {
+      el.textContent = "";
+    } else if (this.hasMore) {
+      el.textContent = isAr ? "مرر للأسفل لعرض المزيد..." : "Faites défiler pour voir plus...";
+    } else {
+      el.textContent = isAr ? `تم عرض جميع المنتجات (${this.products.length})` : `Tous les produits affichés (${this.products.length})`;
+    }
+  },
+
+  setupInfiniteScroll() {
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+    const sentinel = document.getElementById("infinite-scroll-sentinel");
+    if (!sentinel || !("IntersectionObserver" in window)) return;
+    this._observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          this.loadMoreProducts();
+        }
+      },
+      { rootMargin: "350px" }
+    );
+    this._observer.observe(sentinel);
   },
 
   toggleLang() {
@@ -109,13 +188,14 @@ const StoreApp = {
     });
 
     document.getElementById("search-input").placeholder = AppCommon.uiText(s, "searchPlaceholder", "search_placeholder");
-    document.getElementById("store-title").textContent = AppCommon.pick(s, "store_name");
+    document.getElementById("store-title").textContent = AppCommon.pick(s, "store_name") || "ShopGo";
     document.getElementById("store-tagline").textContent = AppCommon.pick(s, "tagline");
     document.getElementById("top-phone").textContent = s.phone ? `📞 ${s.phone}` : "";
     document.getElementById("announcement-bar").textContent = AppCommon.pick(s, "announcement");
 
     const logoEl = document.getElementById("brand-logo");
-    logoEl.innerHTML = s.logo_url ? `<img src="${s.logo_url}" alt="logo" />` : (s.logo_emoji || "🛒");
+    const logoSrc = s.logo_url || "/static/icons/icon-192.png";
+    logoEl.innerHTML = `<img src="${logoSrc}" alt="ShopGo" />`;
 
     document.getElementById("categories-heading").textContent = AppCommon.uiText(s, "categories", "categories_title");
     document.getElementById("label-featured").textContent = AppCommon.uiText(s, "featured", "featured_title");
@@ -190,11 +270,10 @@ const StoreApp = {
       document.getElementById("results-summary").textContent = isAr ? "0 منتج" : "0 produit";
       return;
     }
-    const start = (this.page - 1) * this.perPage + 1;
-    const end = Math.min(total, start + this.products.length - 1);
+    const end = Math.min(total, this.products.length);
     document.getElementById("results-summary").textContent = isAr
-      ? `عرض ${start}–${end} من أصل ${total} منتج`
-      : `Affichage ${start}–${end} sur ${total} produits`;
+      ? `عرض 1–${end} من أصل ${total} منتج`
+      : `Affichage 1–${end} sur ${total} produits`;
   },
 
   renderBanners() {
@@ -381,29 +460,7 @@ const StoreApp = {
   },
 
   renderPagination() {
-    const bar = document.getElementById("pagination-bar");
-    if (!bar) return;
-    if (this.totalPages <= 1) {
-      bar.innerHTML = "";
-      return;
-    }
-    const btns = [];
-    btns.push(`<button class="btn btn-sm" ${this.page <= 1 ? "disabled" : ""} onclick="StoreApp.goToPage(${this.page - 1})">‹</button>`);
-    const start = Math.max(1, this.page - 2);
-    const end = Math.min(this.totalPages, this.page + 2);
-    if (start > 1) {
-      btns.push(`<button class="btn btn-sm" onclick="StoreApp.goToPage(1)">1</button>`);
-      if (start > 2) btns.push(`<span style="padding:0 4px;">…</span>`);
-    }
-    for (let i = start; i <= end; i++) {
-      btns.push(`<button class="btn btn-sm ${i === this.page ? "btn-primary" : ""}" onclick="StoreApp.goToPage(${i})">${i}</button>`);
-    }
-    if (end < this.totalPages) {
-      if (end < this.totalPages - 1) btns.push(`<span style="padding:0 4px;">…</span>`);
-      btns.push(`<button class="btn btn-sm" onclick="StoreApp.goToPage(${this.totalPages})">${this.totalPages}</button>`);
-    }
-    btns.push(`<button class="btn btn-sm" ${this.page >= this.totalPages ? "disabled" : ""} onclick="StoreApp.goToPage(${this.page + 1})">›</button>`);
-    bar.innerHTML = btns.join("");
+    this.updateInfiniteStatus();
   },
 
   setViewMode(mode) {
@@ -413,9 +470,48 @@ const StoreApp = {
     document.getElementById("view-list-btn").className = `btn btn-sm ${mode === "list" ? "btn-primary" : ""}`;
   },
 
+  renderProductCardHtml(p) {
+    const cart = AppCommon.getCart();
+    const addLabel = AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label");
+    const hasDiscount = p.discount_price !== null && p.discount_price < p.price;
+    const pct = hasDiscount ? Math.round(((p.price - p.discount_price) / p.price) * 100) : 0;
+    const finalPrice = hasDiscount ? p.discount_price : p.price;
+    const inCart = cart.find((i) => i.product_id === p.id);
+    const catName = AppCommon.getLang() === "ar" ? p.category_name_ar : p.category_name_fr;
+
+    return `
+    <article class="boutique-card">
+      <div class="boutique-img-box" onclick="StoreApp.openProductDetail(${p.id})">
+        <img src="${p.image_url || "/uploads/products/tomatoes.png"}" alt="${AppCommon.pick(p, "name")}" loading="lazy" />
+        ${hasDiscount ? `<span class="boutique-sale-badge">-${pct}%</span>` : ""}
+        <button class="boutique-quickview-btn" onclick="event.stopPropagation();StoreApp.openProductDetail(${p.id})">👁️</button>
+      </div>
+      <div class="boutique-card-body">
+        <div class="boutique-cat-label">${catName || ""}</div>
+        <h4 class="boutique-prod-title" onclick="StoreApp.openProductDetail(${p.id})">${AppCommon.pick(p, "name")}</h4>
+        <div style="font-size:0.78rem;color:#6b7280;">${AppCommon.pick(p, "unit")} • ${p.stock > 0 ? `${AppCommon.t("inStock")}` : `<span style="color:#dc2626;">${AppCommon.t("outOfStock")}</span>`}</div>
+        ${p.barcode ? `<div style="font-size:0.72rem;color:#475569;font-family:monospace;">📷 ${p.barcode}</div>` : ""}
+        <div class="boutique-price-line">
+          <span class="boutique-price-now">${AppCommon.formatPrice(finalPrice, this.settings)}</span>
+          ${hasDiscount ? `<span class="boutique-price-old">${AppCommon.formatPrice(p.price, this.settings)}</span>` : ""}
+        </div>
+        ${
+          p.stock <= 0
+            ? `<button class="btn btn-sm" disabled style="margin-top:8px;opacity:0.55;width:100%;">${AppCommon.t("outOfStock")}</button>`
+            : inCart
+            ? `<div class="qty-stepper" style="margin-top:8px;">
+                <button onclick="StoreApp.updateCartQty(${p.id}, -1)">-</button>
+                <span>${inCart.quantity}</span>
+                <button onclick="StoreApp.updateCartQty(${p.id}, 1)">+</button>
+              </div>`
+            : `<button class="btn btn-primary" style="margin-top:8px;width:100%;border-radius:6px;" onclick="StoreApp.addToCart(${p.id})">🛒 ${addLabel}</button>`
+        }
+      </div>
+    </article>`;
+  },
+
   renderProducts() {
     const grid = document.getElementById("products-grid");
-    const cart = AppCommon.getCart();
     grid.classList.toggle("list-view", this.viewMode === "list");
 
     if (!this.products.length) {
@@ -423,46 +519,7 @@ const StoreApp = {
       return;
     }
 
-    const addLabel = AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label");
-    grid.innerHTML = this.products
-      .map((p) => {
-        const hasDiscount = p.discount_price !== null && p.discount_price < p.price;
-        const pct = hasDiscount ? Math.round(((p.price - p.discount_price) / p.price) * 100) : 0;
-        const finalPrice = hasDiscount ? p.discount_price : p.price;
-        const inCart = cart.find((i) => i.product_id === p.id);
-        const catName = AppCommon.getLang() === "ar" ? p.category_name_ar : p.category_name_fr;
-
-        return `
-        <article class="boutique-card">
-          <div class="boutique-img-box" onclick="StoreApp.openProductDetail(${p.id})">
-            <img src="${p.image_url || "/uploads/products/tomatoes.png"}" alt="${AppCommon.pick(p, "name")}" />
-            ${hasDiscount ? `<span class="boutique-sale-badge">-${pct}%</span>` : ""}
-            <button class="boutique-quickview-btn" onclick="event.stopPropagation();StoreApp.openProductDetail(${p.id})">👁️</button>
-          </div>
-          <div class="boutique-card-body">
-            <div class="boutique-cat-label">${catName || ""}</div>
-            <h4 class="boutique-prod-title" onclick="StoreApp.openProductDetail(${p.id})">${AppCommon.pick(p, "name")}</h4>
-            <div style="font-size:0.78rem;color:#6b7280;">${AppCommon.pick(p, "unit")} • ${p.stock > 0 ? `${AppCommon.t("inStock")}` : `<span style="color:#dc2626;">${AppCommon.t("outOfStock")}</span>`}</div>
-            ${p.barcode ? `<div style="font-size:0.72rem;color:#475569;font-family:monospace;">📷 ${p.barcode}</div>` : ""}
-            <div class="boutique-price-line">
-              <span class="boutique-price-now">${AppCommon.formatPrice(finalPrice, this.settings)}</span>
-              ${hasDiscount ? `<span class="boutique-price-old">${AppCommon.formatPrice(p.price, this.settings)}</span>` : ""}
-            </div>
-            ${
-              p.stock <= 0
-                ? `<button class="btn btn-sm" disabled style="margin-top:8px;opacity:0.55;width:100%;">${AppCommon.t("outOfStock")}</button>`
-                : inCart
-                ? `<div class="qty-stepper" style="margin-top:8px;">
-                    <button onclick="StoreApp.updateCartQty(${p.id}, -1)">-</button>
-                    <span>${inCart.quantity}</span>
-                    <button onclick="StoreApp.updateCartQty(${p.id}, 1)">+</button>
-                  </div>`
-                : `<button class="btn btn-primary" style="margin-top:8px;width:100%;border-radius:6px;" onclick="StoreApp.addToCart(${p.id})">🛒 ${addLabel}</button>`
-            }
-          </div>
-        </article>`;
-      })
-      .join("");
+    grid.innerHTML = this.products.map((p) => this.renderProductCardHtml(p)).join("");
   },
 
   openProductDetail(productId) {
@@ -729,17 +786,21 @@ const StoreApp = {
         ${
           s.enable_gps_location
             ? `<div class="form-group">
-                <label>الموقع الجغرافي (جهاز تحديد الموقع GPS)</label>
+                <label>الموقع الجغرافي GPS (اختياري عند كتابة العنوان)</label>
                 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm btn-soft" onclick="StoreApp.detectCheckoutGps()">📍 تحديد موقعي الآن (GPS)</button>
+                  <button type="button" id="ord-gps-clear" class="btn btn-sm" style="display:${this.customerLat ? "inline-flex" : "none"};" onclick="StoreApp.clearCheckoutGps()">✕ مسح</button>
                   <span id="ord-gps-status" style="font-size:0.8rem;color:var(--muted);">
-                    ${this.customerLat ? `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}` : "اختياري — أو اكتب العنوان بالأسفل"}
+                    ${this.customerLat ? `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)} — العنوان اختياري` : "اختياري — إذا حددت GPS يصبح العنوان اختيارياً"}
                   </span>
                 </div>
               </div>`
             : ""
         }
-        <div class="form-group"><label>${AppCommon.t("address")}</label><input id="ord-addr" value="${user.address || ""}" placeholder="الشارع، الحي، علامة قريبة..." required /></div>
+        <div class="form-group">
+          <label>${AppCommon.t("address")} ${s.enable_gps_location ? '<span style="font-weight:500;color:var(--muted);">(اختياري عند تفعيل GPS)</span>' : ""}</label>
+          <input id="ord-addr" value="${user.address || ""}" placeholder="اختياري مع GPS — أو اكتب الشارع والحي..." />
+        </div>
         <div class="form-group"><label>${AppCommon.t("notes")}</label><textarea id="ord-notes" rows="2"></textarea></div>
 
         <div id="ord-quote-box" style="padding:12px;border-radius:10px;background:#f8fafc;border:1px solid var(--border);margin-bottom:12px;font-size:0.9rem;">
@@ -771,8 +832,10 @@ const StoreApp = {
         this.customerLat = pos.coords.latitude;
         this.customerLng = pos.coords.longitude;
         if (statusEl) {
-          statusEl.textContent = `✅ تم تحديد الموقع (${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)})`;
+          statusEl.textContent = `✅ تم تحديد الموقع (${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}) — العنوان اختياري`;
         }
+        const clearBtn = document.getElementById("ord-gps-clear");
+        if (clearBtn) clearBtn.style.display = "inline-flex";
         await this.refreshCheckoutQuote();
       },
       () => {
@@ -780,6 +843,16 @@ const StoreApp = {
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  },
+
+  async clearCheckoutGps() {
+    this.customerLat = null;
+    this.customerLng = null;
+    const statusEl = document.getElementById("ord-gps-status");
+    if (statusEl) statusEl.textContent = "اختياري — إذا حددت GPS يصبح العنوان اختيارياً";
+    const clearBtn = document.getElementById("ord-gps-clear");
+    if (clearBtn) clearBtn.style.display = "none";
+    await this.refreshCheckoutQuote();
   },
 
   async refreshCheckoutQuote() {
@@ -816,17 +889,24 @@ const StoreApp = {
     const cart = AppCommon.getCart();
     if (!cart.length) return;
     const s = this.settings || {};
+    const addr = (document.getElementById("ord-addr").value || "").trim();
+    const hasGps = Boolean(s.enable_gps_location && this.customerLat !== null && this.customerLng !== null);
+    if (addr.length < 2 && !hasGps) {
+      AppCommon.toast("يرجى إدخال عنوان التوصيل أو تحديد موقعك عبر GPS", "error");
+      document.getElementById("ord-addr").focus();
+      return;
+    }
     try {
       const res = await AppCommon.api("/api/orders", {
         method: "POST",
         body: {
           customer_name: document.getElementById("ord-name").value,
           customer_phone: document.getElementById("ord-phone").value,
-          customer_address: document.getElementById("ord-addr").value,
+          customer_address: addr,
           notes: document.getElementById("ord-notes").value,
           imada_id: s.enable_mornag_zones ? this.selectedImadaId : null,
-          customer_lat: s.enable_gps_location ? this.customerLat : null,
-          customer_lng: s.enable_gps_location ? this.customerLng : null,
+          customer_lat: hasGps ? this.customerLat : null,
+          customer_lng: hasGps ? this.customerLng : null,
           items: cart.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
         },
       });
@@ -834,25 +914,7 @@ const StoreApp = {
       localStorage.setItem("fm_last_order", res.order.order_number);
       this.closeModal();
       await this.refreshAll();
-      this.openModal(`
-        <div style="text-align:center;padding:12px;">
-          <div style="font-size:3rem;">🎉</div>
-          <h3>${AppCommon.t("orderSuccess")}</h3>
-          <p>${AppCommon.t("orderNumber")}: <strong>${res.order.order_number}</strong></p>
-          ${res.order.imada_name_ar ? `<p>العمادة: <strong>${AppCommon.pick(res.order, "imada_name")}</strong></p>` : ""}
-          <p>${AppCommon.t("deliveryFee")}: <strong>${AppCommon.formatPrice(res.order.delivery_fee, s)}</strong></p>
-          <p>${AppCommon.t("total")}: <strong>${AppCommon.formatPrice(res.order.total, s)}</strong></p>
-          ${
-            s.enable_phone_confirmation
-              ? `<div style="padding:10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.86rem;font-weight:700;margin:10px 0;">
-                  📞 سيتم الاتصال بك على <strong>${res.order.customer_phone}</strong> لتأكيد الطلبية عبر الهاتف.
-                  ${s.phone ? `<div style="margin-top:8px;"><a href="tel:${s.phone}" class="btn btn-sm btn-primary">📞 اتصل بالمتجر (${s.phone})</a></div>` : ""}
-                </div>`
-              : ""
-          }
-          <button class="btn btn-primary" onclick="StoreApp.closeModal()">OK</button>
-        </div>
-      `);
+      this.openModal(AppCommon.renderOrderReceipt(res.order, s, "StoreApp.closeModal()"));
     } catch (err) {
       AppCommon.toast(err.message, "error");
     }
@@ -874,7 +936,8 @@ const StoreApp = {
                   <strong>${o.order_number}</strong>
                   <span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span>
                 </div>
-                <div style="font-size:0.84rem;color:var(--muted);margin-top:4px;">${o.created_at} • ${AppCommon.formatPrice(o.total, this.settings)}</div>
+                <div style="font-size:0.84rem;color:var(--muted);margin-top:4px;">${o.created_at} • <strong>${AppCommon.formatPrice(o.total, this.settings)}</strong></div>
+                ${AppCommon.renderOrderItemsList(o, this.settings)}
               </div>`
               )
               .join("")

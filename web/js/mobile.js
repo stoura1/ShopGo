@@ -8,8 +8,13 @@ const MobileApp = {
   selectedCat: null,
   search: "",
   page: 1,
-  perPage: 24,
+  perPage: 20,
+  totalProducts: 0,
   totalPages: 1,
+  hasMore: true,
+  loadingMore: false,
+  _observer: null,
+  _scrollBound: false,
   deferredPrompt: null,
   adminOrders: [],
   adminAnalytics: null,
@@ -32,8 +37,16 @@ const MobileApp = {
       this.search = e.target.value.trim();
       this.page = 1;
       if (this.tab !== "home" && this.tab !== "categories") this.tab = "home";
-      this.loadProducts().then(() => this.render());
+      this.loadProducts(false).then(() => this.render());
     });
+    if (!this._scrollBound) {
+      this._scrollBound = true;
+      window.addEventListener("scroll", () => {
+        if (this.tab !== "home" || !this.hasMore || this.loadingMore) return;
+        const nearBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 450;
+        if (nearBottom) this.loadMoreProducts();
+      }, { passive: true });
+    }
     await this.refresh();
   },
 
@@ -71,15 +84,84 @@ const MobileApp = {
     this.render();
   },
 
-  async loadProducts() {
+  async loadProducts(append = false) {
+    if (!append) {
+      this.page = 1;
+      this.hasMore = true;
+    }
     const params = new URLSearchParams();
     if (this.selectedCat) params.set("category_id", this.selectedCat);
     if (this.search) params.set("q", this.search);
     params.set("page", this.page);
     params.set("per_page", this.perPage);
     const res = await AppCommon.api(`/api/products?${params.toString()}`);
-    this.products = res.products;
+    const fetched = res.products || [];
+    this.totalProducts = res.total ?? fetched.length;
     this.totalPages = res.total_pages ?? 1;
+
+    if (append) {
+      const existingIds = new Set(this.products.map((p) => p.id));
+      const newOnes = fetched.filter((p) => !existingIds.has(p.id));
+      this.products = this.products.concat(newOnes);
+      this.hasMore = this.page < this.totalPages && fetched.length > 0;
+      const grid = document.getElementById("m-products-grid");
+      if (grid && newOnes.length) {
+        grid.insertAdjacentHTML("beforeend", newOnes.map((p) => this.renderProductCard(p)).join(""));
+      }
+      this.updateInfiniteStatus();
+    } else {
+      this.products = fetched;
+      this.hasMore = this.page < this.totalPages && fetched.length > 0;
+    }
+  },
+
+  async loadMoreProducts() {
+    if (this.loadingMore || !this.hasMore) return;
+    this.loadingMore = true;
+    this.updateInfiniteStatus();
+    try {
+      this.page += 1;
+      await this.loadProducts(true);
+    } catch {
+      this.page = Math.max(1, this.page - 1);
+    } finally {
+      this.loadingMore = false;
+      this.updateInfiniteStatus();
+    }
+  },
+
+  updateInfiniteStatus() {
+    const el = document.getElementById("m-infinite-sentinel");
+    if (!el) return;
+    const isAr = AppCommon.getLang() === "ar";
+    if (this.loadingMore) {
+      el.textContent = isAr ? "⏳ جاري تحميل المزيد من المنتجات..." : "⏳ Chargement des produits...";
+    } else if (!this.products.length) {
+      el.textContent = "";
+    } else if (this.hasMore) {
+      el.textContent = isAr ? "مرر للأسفل لعرض المزيد..." : "Faites défiler pour voir plus...";
+    } else {
+      el.textContent = isAr ? `تم عرض جميع المنتجات (${this.products.length})` : `Tous les produits affichés (${this.products.length})`;
+    }
+  },
+
+  setupInfiniteScroll() {
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+    const sentinel = document.getElementById("m-infinite-sentinel");
+    if (!sentinel || !("IntersectionObserver" in window)) return;
+    this._observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          this.loadMoreProducts();
+        }
+      },
+      { rootMargin: "320px" }
+    );
+    this._observer.observe(sentinel);
+    this.updateInfiniteStatus();
   },
 
   async loadAdminData() {
@@ -100,10 +182,11 @@ const MobileApp = {
   updateHeader() {
     if (!this.settings) return;
     const s = this.settings;
-    const logoPrefix = s.logo_url
-      ? `<img src="${s.logo_url}" style="width:22px;height:22px;border-radius:6px;object-fit:cover;vertical-align:middle;margin-inline-end:6px;" />`
-      : `${s.logo_emoji || "🛒"} `;
-    document.getElementById("m-store-name").innerHTML = `${logoPrefix}${AppCommon.pick(s, "store_name")}`;
+    const iconEl = document.getElementById("m-brand-icon");
+    if (iconEl) {
+      iconEl.src = s.logo_url || "/static/icons/icon-192.png";
+    }
+    document.getElementById("m-store-name").textContent = AppCommon.pick(s, "store_name") || "ShopGo";
     document.getElementById("m-store-sub").textContent = AppCommon.pick(s, "announcement");
     document.getElementById("m-search").placeholder = AppCommon.uiText(s, "searchPlaceholder", "search_placeholder");
     document.querySelectorAll("[data-t]").forEach((el) => {
@@ -124,8 +207,10 @@ const MobileApp = {
   render() {
     this.updateHeader();
     const box = document.getElementById("m-content");
-    if (this.tab === "home") box.innerHTML = this.renderHome();
-    else if (this.tab === "categories") box.innerHTML = this.renderCategories();
+    if (this.tab === "home") {
+      box.innerHTML = this.renderHome();
+      this.setupInfiniteScroll();
+    } else if (this.tab === "categories") box.innerHTML = this.renderCategories();
     else if (this.tab === "cart") { box.innerHTML = this.renderCart(); this.refreshMobileQuote(); }
     else if (this.tab === "orders") this.renderOrders(box);
     else if (this.tab === "admin") box.innerHTML = this.renderAdmin();
@@ -138,13 +223,13 @@ const MobileApp = {
     const hasDisc = p.discount_price !== null && p.discount_price < p.price;
     const price = hasDisc ? p.discount_price : p.price;
     return `
-      <div style="background:#fff;border-radius:14px;border:1px solid var(--border);overflow:hidden;display:flex;flex-direction:column;">
-        <div style="position:relative;height:125px;background:#f1f5f9;">
-          <img src="${p.image_url || "/uploads/products/tomatoes.png"}" style="width:100%;height:100%;object-fit:cover;" />
+      <div class="mobile-product-card">
+        <div class="mobile-product-img-wrap" onclick="MobileApp.openProductModal(${p.id})">
+          <img src="${p.image_url || "/uploads/products/tomatoes.png"}" alt="${AppCommon.pick(p, "name")}" loading="lazy" />
           ${hasDisc ? `<span class="discount-tag" style="font-size:0.7rem;">-${Math.round(((p.price - p.discount_price) / p.price) * 100)}%</span>` : ""}
         </div>
         <div style="padding:10px;display:flex;flex-direction:column;flex:1;gap:4px;">
-          <div style="font-weight:700;font-size:0.88rem;line-height:1.25;">${AppCommon.pick(p, "name")}</div>
+          <div style="font-weight:700;font-size:0.88rem;line-height:1.25;cursor:pointer;" onclick="MobileApp.openProductModal(${p.id})">${AppCommon.pick(p, "name")}</div>
           <div style="font-size:0.74rem;color:var(--muted);display:flex;justify-content:space-between;align-items:center;">
             <span>${AppCommon.pick(p, "unit")}</span>
             ${p.barcode ? `<span style="font-family:monospace;cursor:pointer;color:var(--primary-dark);" onclick="MobileApp.showQr(${p.id}, '${p.barcode}')">📷 QR</span>` : ""}
@@ -164,47 +249,66 @@ const MobileApp = {
       </div>`;
   },
 
+  openProductModal(pid) {
+    const p = this.products.find((x) => x.id === pid);
+    if (!p) return;
+    const hasDisc = p.discount_price !== null && p.discount_price < p.price;
+    const finalPrice = hasDisc ? p.discount_price : p.price;
+    document.getElementById("m-modal-body").innerHTML = `
+      <div>
+        <div style="width:100%;aspect-ratio:1/1;background:#f8fafc;border-radius:14px;overflow:hidden;border:1px solid var(--border);">
+          <img src="${p.image_url || "/uploads/products/tomatoes.png"}" style="width:100%;height:100%;object-fit:cover;display:block;" alt="${AppCommon.pick(p, "name")}" />
+        </div>
+        <h3 style="margin:12px 0 4px;">${AppCommon.pick(p, "name")}</h3>
+        <div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">${AppCommon.pick(p, "description") || AppCommon.pick(p, "unit")}</div>
+        <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:12px;">
+          <strong style="font-size:1.25rem;color:var(--primary-dark);">${AppCommon.formatPrice(finalPrice, this.settings)}</strong>
+          ${hasDisc ? `<span style="text-decoration:line-through;color:var(--muted);">${AppCommon.formatPrice(p.price, this.settings)}</span>` : ""}
+        </div>
+        <div style="display:flex;gap:8px;">
+          ${
+            p.stock > 0
+              ? `<button class="btn btn-primary" style="flex:1;" onclick="MobileApp.add(${p.id});MobileApp.closeModal();">+ ${AppCommon.uiText(this.settings, "addToCart", "add_to_cart_label")}</button>`
+              : `<button class="btn" style="flex:1;" disabled>${AppCommon.t("outOfStock")}</button>`
+          }
+          <button class="btn" onclick="MobileApp.closeModal()">✕</button>
+        </div>
+      </div>`;
+    document.getElementById("m-modal").classList.add("open");
+  },
+
   renderHome() {
     const bannersHtml = this.banners
       .map(
         (b) => `
-      <div class="banner-card" style="background:${b.bg_gradient};padding:16px;min-height:118px;margin-bottom:10px;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts().then(()=>MobileApp.render());">
+      <div class="banner-card" style="background:${b.bg_gradient};padding:16px;min-height:118px;margin-bottom:10px;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts(false).then(()=>MobileApp.render());">
         <div>
           <span class="banner-badge">${AppCommon.pick(b, "badge")}</span>
           <h3 style="margin:0 0 4px;font-size:1.05rem;">${AppCommon.pick(b, "title")}</h3>
           <p style="font-size:0.78rem;margin:0;">${AppCommon.pick(b, "subtitle")}</p>
         </div>
-        ${b.image_url ? `<img src="${b.image_url}" style="width:74px;height:74px;border-radius:12px;object-fit:cover;" />` : ""}
+        ${b.image_url ? `<img src="${b.image_url}" style="width:74px;height:74px;border-radius:12px;object-fit:cover;flex-shrink:0;" />` : ""}
       </div>`
       )
       .join("");
 
     const catsHtml = `
       <div class="categories-row">
-        <button class="cat-pill ${this.selectedCat === null ? "active" : ""}" onclick="MobileApp.selectedCat=null;MobileApp.page=1;MobileApp.loadProducts().then(()=>MobileApp.render())">🛒 ${AppCommon.t("all")}</button>
+        <button class="cat-pill ${this.selectedCat === null ? "active" : ""}" onclick="MobileApp.selectedCat=null;MobileApp.loadProducts(false).then(()=>MobileApp.render())">🛒 ${AppCommon.t("all")}</button>
         ${this.categories
           .map(
-            (c) => `<button class="cat-pill ${this.selectedCat === c.id ? "active" : ""}" onclick="MobileApp.selectedCat=${c.id};MobileApp.page=1;MobileApp.loadProducts().then(()=>MobileApp.render())">${c.icon} ${AppCommon.pick(c, "name")}</button>`
+            (c) => `<button class="cat-pill ${this.selectedCat === c.id ? "active" : ""}" onclick="MobileApp.selectedCat=${c.id};MobileApp.loadProducts(false).then(()=>MobileApp.render())">${c.icon} ${AppCommon.pick(c, "name")}</button>`
           )
           .join("")}
       </div>`;
 
-    const pagerHtml =
-      this.totalPages > 1
-        ? `<div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:14px;">
-            <button class="btn btn-sm" ${this.page <= 1 ? "disabled" : ""} onclick="MobileApp.page--;MobileApp.loadProducts().then(()=>MobileApp.render())">‹</button>
-            <span style="font-size:0.82rem;font-weight:700;">${this.page} / ${this.totalPages}</span>
-            <button class="btn btn-sm" ${this.page >= this.totalPages ? "disabled" : ""} onclick="MobileApp.page++;MobileApp.loadProducts().then(()=>MobileApp.render())">›</button>
-          </div>`
-        : "";
-
     return `
       ${bannersHtml}
       ${catsHtml}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div id="m-products-grid" class="mobile-products-grid">
         ${this.products.map((p) => this.renderProductCard(p)).join("")}
       </div>
-      ${pagerHtml}
+      <div id="m-infinite-sentinel" class="infinite-scroll-status"></div>
     `;
   },
 
@@ -226,7 +330,7 @@ const MobileApp = {
         ${this.categories
           .map(
             (c) => `
-          <div style="background:${c.color};border-radius:16px;padding:16px;cursor:pointer;" onclick="MobileApp.selectedCat=${c.id};MobileApp.tab='home';MobileApp.loadProducts().then(()=>MobileApp.render());">
+          <div style="background:${c.color};border-radius:16px;padding:16px;cursor:pointer;" onclick="MobileApp.selectedCat=${c.id};MobileApp.tab='home';MobileApp.loadProducts(false).then(()=>MobileApp.render());">
             <div style="font-size:2rem;">${c.icon}</div>
             <div style="font-weight:800;margin-top:6px;">${AppCommon.pick(c, "name")}</div>
             <div style="font-size:0.78rem;color:#334155;">${c.product_count} منتج</div>
@@ -323,14 +427,21 @@ const MobileApp = {
         ${
           s.enable_gps_location
             ? `<div class="form-group">
-                <button type="button" class="btn btn-sm btn-soft" style="width:100%;" onclick="MobileApp.detectGps()">📍 تحديد موقعي عبر GPS</button>
+                <label>الموقع الجغرافي GPS (اختياري عند كتابة العنوان)</label>
+                <div style="display:flex;gap:8px;align-items:center;">
+                  <button type="button" class="btn btn-sm btn-soft" style="flex:1;" onclick="MobileApp.detectGps()">📍 تحديد موقعي عبر GPS</button>
+                  ${this.customerLat ? `<button type="button" class="btn btn-sm" onclick="MobileApp.clearGps()">✕ مسح</button>` : ""}
+                </div>
                 <div id="m-gps-status" style="font-size:0.76rem;color:var(--muted);margin-top:4px;">
-                  ${this.customerLat ? `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}` : "اختياري — أو اكتب العنوان"}
+                  ${this.customerLat ? `✅ تم تحديد الموقع (${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}) — العنوان بالأسفل اختياري` : "اختياري — إذا حددت الموقع عبر GPS يصبح العنوان اختيارياً"}
                 </div>
               </div>`
             : ""
         }
-        <div class="form-group"><label>${AppCommon.t("address")}</label><input id="mo-addr" value="${user.address || ""}" required /></div>
+        <div class="form-group">
+          <label>${AppCommon.t("address")} ${s.enable_gps_location ? '<span style="font-weight:500;color:var(--muted);">(اختياري إذا تم تحديد GPS)</span>' : ""}</label>
+          <input id="mo-addr" value="${user.address || ""}" placeholder="اختياري مع GPS — أو اكتب العنوان يدوياً" />
+        </div>
         ${s.enable_phone_confirmation ? `<div style="font-size:0.78rem;background:#fef3c7;color:#92400e;padding:8px;border-radius:10px;font-weight:700;margin-bottom:10px;">📞 سيتم تأكيد الطلبية عبر الهاتف بعد الإرسال.</div>` : ""}
         <button class="btn btn-primary" style="width:100%;padding:12px;" type="submit">${AppCommon.t("placeOrder")}</button>
       </form>
@@ -345,12 +456,18 @@ const MobileApp = {
       async (pos) => {
         this.customerLat = pos.coords.latitude;
         this.customerLng = pos.coords.longitude;
-        if (el) el.textContent = `✅ ${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}`;
+        if (el) el.textContent = `✅ تم تحديد الموقع (${this.customerLat.toFixed(4)}, ${this.customerLng.toFixed(4)}) — العنوان بالأسفل اختياري`;
         await this.refreshMobileQuote();
       },
-      () => { if (el) el.textContent = "⚠️ تعذر تحديد الموقع، اكتب العنوان"; },
+      () => { if (el) el.textContent = "⚠️ تعذر تحديد الموقع، يمكنك كتابة العنوان يدوياً"; },
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  },
+
+  clearGps() {
+    this.customerLat = null;
+    this.customerLng = null;
+    this.render();
   },
 
   async refreshMobileQuote() {
@@ -386,24 +503,36 @@ const MobileApp = {
     e.preventDefault();
     const cart = AppCommon.getCart();
     const s = this.settings || {};
+    const addr = (document.getElementById("mo-addr").value || "").trim();
+    const hasGps = Boolean(s.enable_gps_location && this.customerLat !== null && this.customerLng !== null);
+    if (addr.length < 2 && !hasGps) {
+      AppCommon.toast("يرجى إدخال عنوان التوصيل أو تحديد موقعك عبر GPS", "error");
+      document.getElementById("mo-addr").focus();
+      return;
+    }
     try {
       const res = await AppCommon.api("/api/orders", {
         method: "POST",
         body: {
           customer_name: document.getElementById("mo-name").value,
           customer_phone: document.getElementById("mo-phone").value,
-          customer_address: document.getElementById("mo-addr").value,
+          customer_address: addr,
           imada_id: s.enable_mornag_zones ? this.selectedImadaId : null,
-          customer_lat: s.enable_gps_location ? this.customerLat : null,
-          customer_lng: s.enable_gps_location ? this.customerLng : null,
+          customer_lat: hasGps ? this.customerLat : null,
+          customer_lng: hasGps ? this.customerLng : null,
           items: cart.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
         },
       });
       AppCommon.saveCart([]);
       localStorage.setItem("fm_last_order", res.order.order_number);
-      AppCommon.toast(`${AppCommon.t("orderSuccess")} (${res.order.order_number})`);
       this.setTab("orders");
       await this.refresh();
+      document.getElementById("m-modal-body").innerHTML = AppCommon.renderOrderReceipt(
+        res.order,
+        this.settings,
+        "MobileApp.closeModal()"
+      );
+      document.getElementById("m-modal").classList.add("open");
     } catch (err) {
       AppCommon.toast(err.message, "error");
     }
@@ -420,8 +549,9 @@ const MobileApp = {
           .map(
             (o) => `
           <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--border);margin-bottom:8px;">
-            <div style="display:flex;justify-content:space-between;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
-            <div style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${o.created_at} • ${AppCommon.formatPrice(o.total, this.settings)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
+            <div style="font-size:0.82rem;color:var(--muted);margin-top:4px;">${o.created_at} • <strong>${AppCommon.formatPrice(o.total, this.settings)}</strong></div>
+            ${AppCommon.renderOrderItemsList(o, this.settings)}
           </div>`
           )
           .join("");
@@ -446,8 +576,9 @@ const MobileApp = {
       const o = res.order;
       document.getElementById("m-track-res").innerHTML = `
         <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--primary);margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
-          <div style="font-size:0.84rem;margin-top:6px;">${AppCommon.formatPrice(o.total, this.settings)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;"><strong>${o.order_number}</strong><span class="status-pill status-${o.status}">${AppCommon.t("status_" + o.status)}</span></div>
+          <div style="font-size:0.84rem;margin-top:6px;">${o.customer_name} • <strong>${AppCommon.formatPrice(o.total, this.settings)}</strong></div>
+          ${AppCommon.renderOrderItemsList(o, this.settings)}
         </div>`;
     } catch (e) {
       AppCommon.toast(e.message, "error");

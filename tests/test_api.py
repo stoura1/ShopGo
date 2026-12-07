@@ -59,6 +59,17 @@ class FreshMarketE2ETest(unittest.TestCase):
         self.assertNotIn("بوابة الإدارة", home_html)
         self.assertIn("banners-strip", home_html)
         self.assertIn("orderby-select", home_html)
+        self.assertIn("ShopGo", home_html)
+        self.assertNotIn("FreshMarket", home_html)
+
+        mobile_html = requests.get(f"{BASE_URL}/mobile", timeout=5).text
+        self.assertIn("ShopGo", mobile_html)
+        self.assertNotIn("FreshMarket", mobile_html)
+        self.assertNotIn('href="/"', mobile_html)
+
+        manifest = requests.get(f"{BASE_URL}/manifest.json", timeout=5).json()
+        self.assertEqual(manifest["name"], "ShopGo")
+        self.assertEqual(manifest["short_name"], "ShopGo")
 
         sf_js = requests.get(f"{BASE_URL}/static/js/storefront.js", timeout=5).text
         self.assertNotIn("/admin", sf_js)
@@ -168,6 +179,39 @@ class FreshMarketE2ETest(unittest.TestCase):
             },
         )
         self.assertEqual(r_ord_bad.status_code, 400)
+
+        # Order with neither address nor GPS fails
+        r_ord_noloc = requests.post(
+            f"{BASE_URL}/api/orders",
+            json={
+                "customer_name": "Test Buyer",
+                "customer_phone": "0550112233",
+                "customer_address": "",
+                "imada_id": zones[0]["id"],
+                "items": [{"product_id": pid, "quantity": 1}],
+            },
+        )
+        self.assertEqual(r_ord_noloc.status_code, 400)
+
+        # Order with GPS only (empty address) succeeds
+        r_ord_gps = requests.post(
+            f"{BASE_URL}/api/orders",
+            json={
+                "customer_name": "GPS Buyer",
+                "customer_phone": "22334455",
+                "customer_address": "",
+                "imada_id": zones[0]["id"],
+                "customer_lat": 36.6810,
+                "customer_lng": 10.2950,
+                "items": [{"product_id": pid, "quantity": 1}],
+            },
+        )
+        self.assertEqual(r_ord_gps.status_code, 201)
+        requests.patch(
+            f"{BASE_URL}/api/admin/orders/{r_ord_gps.json()['order']['id']}/status",
+            headers=headers,
+            json={"status": "cancelled"},
+        )
 
         # Place order in Imada 1 (مرناق, fixed 2.000 DT) -> 2.850 + 2.000 = 4.850
         r_ord = requests.post(

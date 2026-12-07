@@ -371,6 +371,78 @@ const AppCommon = {
     }
     return this.t(fallbackKey);
   },
+  renderOrderItemsList(order, settings) {
+    const items = (order && order.items) || [];
+    if (!items.length) return "";
+    const isAr = this.getLang() === "ar";
+    return `
+      <div class="receipt-items-list">
+        ${items
+          .map((it) => {
+            const name = isAr
+              ? (it.product_name_ar || it.product_name_fr || "")
+              : (it.product_name_fr || it.product_name_ar || "");
+            return `
+              <div class="receipt-item-row">
+                <div style="flex:1;min-width:0;">
+                  <div style="font-weight:700;color:#0f172a;">${name}</div>
+                  <div style="font-size:0.76rem;color:var(--muted);">${it.quantity} × ${this.formatPrice(it.unit_price, settings)}</div>
+                </div>
+                <strong style="white-space:nowrap;color:#0f172a;">${this.formatPrice(it.line_total, settings)}</strong>
+              </div>`;
+          })
+          .join("")}
+      </div>`;
+  },
+  renderOrderReceipt(order, settings, closeOnClick = "StoreApp.closeModal()") {
+    const s = settings || {};
+    const isAr = this.getLang() === "ar";
+    const imada = this.pick(order, "imada_name");
+    const hasCoords = order.customer_lat !== null && order.customer_lat !== undefined && order.customer_lng !== null && order.customer_lng !== undefined;
+    const deliveryText = Number(order.delivery_fee) === 0 ? this.t("freeDelivery") : this.formatPrice(order.delivery_fee, s);
+    return `
+      <div style="text-align:center;padding:6px 4px;">
+        <div style="font-size:2.6rem;line-height:1;">🎉</div>
+        <h3 style="margin:8px 0 4px;">${this.t("orderSuccess")}</h3>
+        <div style="display:inline-block;background:var(--primary-soft);color:var(--primary-dark);padding:5px 14px;border-radius:999px;font-weight:800;font-size:0.95rem;">
+          ${this.t("orderNumber")}: ${order.order_number}
+        </div>
+        <div class="receipt-box">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:0.84rem;">
+            <span style="font-weight:800;color:#0f172a;">🧾 ${isAr ? "تفاصيل القسيمة والمقتنيات" : "Détails du reçu"}</span>
+            <span class="status-pill status-${order.status}">${this.t("status_" + order.status)}</span>
+          </div>
+          <div style="font-size:0.8rem;color:#334155;line-height:1.6;">
+            <div>👤 <strong>${order.customer_name}</strong> • 📞 ${order.customer_phone}</div>
+            ${imada ? `<div>📍 ${isAr ? "العمادة" : "Zone"}: <strong>${imada}</strong></div>` : ""}
+            ${order.customer_address ? `<div>🏠 ${order.customer_address}</div>` : ""}
+            ${hasCoords ? `<div>🛰️ GPS: <a href="https://maps.google.com/?q=${order.customer_lat},${order.customer_lng}" target="_blank" style="color:var(--primary-dark);font-weight:700;text-decoration:underline;">${Number(order.customer_lat).toFixed(4)}, ${Number(order.customer_lng).toFixed(4)}</a></div>` : ""}
+          </div>
+          ${this.renderOrderItemsList(order, s)}
+          <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:4px;">
+            <span>${this.t("subtotal")}</span>
+            <strong>${this.formatPrice(order.subtotal, s)}</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:0.86rem;margin-bottom:6px;">
+            <span>${this.t("deliveryFee")}</span>
+            <strong>${deliveryText}</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:1.06rem;padding-top:8px;border-top:1px solid var(--border);">
+            <strong>${this.t("total")}</strong>
+            <strong style="color:var(--primary-dark);">${this.formatPrice(order.total, s)}</strong>
+          </div>
+        </div>
+        ${
+          s.enable_phone_confirmation
+            ? `<div style="padding:10px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:0.84rem;font-weight:700;margin:10px 0;">
+                📞 ${isAr ? `سيتم الاتصال بك على <strong>${order.customer_phone}</strong> لتأكيد الطلبية عبر الهاتف.` : `Confirmation téléphonique au <strong>${order.customer_phone}</strong>.`}
+                ${s.phone ? `<div style="margin-top:8px;"><a href="tel:${s.phone}" class="btn btn-sm btn-primary">📞 ${s.phone}</a></div>` : ""}
+              </div>`
+            : ""
+        }
+        <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="${closeOnClick}">OK</button>
+      </div>`;
+  },
 };
 
 AppCommon.setLang(AppCommon.getLang());

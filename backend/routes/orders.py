@@ -44,11 +44,22 @@ def _format_sb_order(row: dict) -> dict:
     return order
 
 
+def _validate_delivery_location(payload: CreateOrderRequest) -> None:
+    has_address = len((payload.customer_address or "").strip()) >= 2
+    has_gps = payload.customer_lat is not None and payload.customer_lng is not None
+    if not has_address and not has_gps:
+        raise HTTPException(
+            status_code=400,
+            detail="يرجى إدخال عنوان التوصيل أو تحديد الموقع عبر GPS",
+        )
+
+
 @router.post("/orders", status_code=201)
 def create_order(
     payload: CreateOrderRequest,
     user: Optional[dict] = Depends(get_current_user_optional),
 ):
+    _validate_delivery_location(payload)
     if is_supabase_enabled():
         settings = normalize_bool_fields(
             sb_select("store_settings", {"id": "eq.1", "limit": "1"}, single=True),

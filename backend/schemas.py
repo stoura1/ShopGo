@@ -151,7 +151,7 @@ class OrderItemInput(BaseModel):
 class CreateOrderRequest(BaseModel):
     customer_name: str = Field(..., min_length=2)
     customer_phone: str = Field(..., min_length=5)
-    customer_address: str = Field(..., min_length=2)
+    customer_address: str = ""
     notes: str = ""
     payment_method: str = "cash"
     imada_id: Optional[int] = None

@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FreshMarket - المتجر</title>
+  <title>ShopGo - المتجر</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#16a34a" />
+  <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
@@ -31,9 +33,9 @@
   <header class="boutique-header">
     <div class="container boutique-header-main">
       <a href="/" class="brand">
-        <div id="brand-logo" class="brand-logo">🛒</div>
+        <div id="brand-logo" class="brand-logo"><img src="/static/icons/icon-192.png" alt="ShopGo" /></div>
         <div>
-          <div id="store-title" style="font-size:1.15rem;font-weight:800;color:#111827;">سوق الطازج</div>
+          <div id="store-title" style="font-size:1.15rem;font-weight:800;color:#111827;">ShopGo</div>
           <div id="store-tagline" class="brand-sub"></div>
         </div>
       </a>
@@ -130,7 +132,7 @@
 
         <!-- Products Grid -->
         <section id="products-grid" class="boutique-grid"></section>
-        <div id="pagination-bar" style="display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:22px;"></div>
+        <div id="infinite-scroll-sentinel" class="infinite-scroll-status"></div>
       </main>
     </div>
   </div>
@@ -140,7 +142,7 @@
     <div class="container">
       <div class="footer-grid">
         <div class="footer-col">
-          <h4 id="footer-name">سوق الطازج</h4>
+          <h4 id="footer-name">ShopGo</h4>
           <p id="footer-custom-text" style="font-size:0.85rem;margin:0 0 8px;line-height:1.6;"></p>
           <div id="footer-address" style="font-size:0.84rem;opacity:0.85;"></div>
           <div id="footer-phone" style="font-size:0.84rem;margin-top:4px;color:#fbbf24;"></div>
@@ -160,7 +162,7 @@
         </div>
       </div>
       <div class="footer-bottom">
-        <span id="footer-copy">© 2026 FreshMarket</span>
+        <span id="footer-copy">© 2026 ShopGo</span>
       </div>
     </div>
   </footer>
