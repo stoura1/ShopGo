@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>ShopGo</title>
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#16a34a" />
+  <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="ShopGo" />
   <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
@@ -13,8 +13,9 @@
   <script>
     (function(){
       function syncMobileScale(){
-        var isPhoneUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-        document.documentElement.classList.toggle("mobile-wide-ua", isPhoneUA && window.innerWidth >= 600);
+        var isTouchOrMobile = (navigator.maxTouchPoints > 0) || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        var isSmallPhysical = Math.min(window.screen.width || 9999, window.screen.height || 9999) <= 640;
+        document.documentElement.classList.toggle("mobile-wide-ua", isTouchOrMobile && isSmallPhysical && window.innerWidth >= 600);
       }
       syncMobileScale();
       window.addEventListener("resize", syncMobileScale);
@@ -22,56 +23,58 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=6" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=7" />
 </head>
 <body class="mobile-app-body">
   <div class="mobile-shell">
     <!-- Top App Bar -->
     <header class="mobile-app-header">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:0.4rem;">
-        <div style="display:flex;align-items:center;gap:0.5rem;min-width:0;" onclick="MobileApp.setTab('home')">
+        <div style="display:flex;align-items:center;gap:0.55rem;min-width:0;cursor:pointer;" onclick="MobileApp.setTab('home')">
           <img id="m-brand-icon" src="/static/icons/icon-192.png" class="mobile-app-logo" alt="ShopGo" />
           <div style="min-width:0;">
-            <div id="m-store-name" style="font-weight:800;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ShopGo</div>
-            <div id="m-store-sub" style="font-size:0.74rem;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            <div id="m-store-name" style="font-weight:800;font-size:1.1rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">ShopGo</div>
+            <div id="m-store-sub" style="font-size:0.74rem;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:0.35rem;flex-shrink:0;">
-          <button id="m-install-btn" class="mobile-top-action-btn" style="display:none;background:#fff;color:var(--primary-dark);" onclick="MobileApp.promptInstall()">📲</button>
+          <button id="m-install-btn" class="mobile-top-action-btn" style="display:none;" onclick="MobileApp.promptInstall()">📲</button>
           <button id="m-top-account-btn" class="mobile-top-action-btn" onclick="MobileApp.setTab('account')">
-            <span>👤</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
             <span id="m-top-account-label" data-t="account">حسابي</span>
           </button>
           <button id="m-top-cart-btn" class="mobile-top-action-btn" onclick="MobileApp.setTab('cart')">
-            <span>🛍️</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
             <strong id="m-cart-badge" class="mobile-cart-pill-count">0</strong>
           </button>
           <button class="mobile-top-action-btn" onclick="MobileApp.toggleLang()">AR/FR</button>
         </div>
       </div>
-      <div style="margin-top:0.6rem;">
-        <input id="m-search" type="search" placeholder="بحث..." style="width:100%;padding:0.55rem 0.9rem;border-radius:999px;border:none;outline:none;font-size:0.95rem;" />
+      <div id="m-search-wrap" style="margin-top:0.55rem;">
+        <input id="m-search" class="mobile-search-input" type="search" placeholder="بحث..." />
       </div>
     </header>
 
-    <main id="m-content" style="padding:0.6rem 0.6rem 1.25rem;width:100%;"></main>
+    <main id="m-content" style="padding:0.65rem 0.65rem 1.25rem;width:100%;"></main>
 
     <!-- Bottom Tab Navigation -->
     <nav class="mobile-bottom-nav">
+      <button class="mobile-nav-item" data-tab="orders" onclick="MobileApp.setTab('orders')">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        <span data-t="orders">الطلبات</span>
+      </button>
       <button class="mobile-nav-item active" data-tab="home" onclick="MobileApp.setTab('home')">
-        <span style="font-size:1.3rem;">🏠</span>
+        <div class="mobile-nav-home-fab">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        </div>
         <span data-t="home">الرئيسية</span>
       </button>
       <button class="mobile-nav-item" data-tab="categories" onclick="MobileApp.setTab('categories')">
-        <span style="font-size:1.3rem;">🗂️</span>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
         <span data-t="categories">الأقسام</span>
       </button>
-      <button class="mobile-nav-item" data-tab="orders" onclick="MobileApp.setTab('orders')">
-        <span style="font-size:1.3rem;">📦</span>
-        <span data-t="orders">الطلبات</span>
-      </button>
       <button id="m-admin-nav" class="mobile-nav-item" data-tab="admin" style="display:none;" onclick="MobileApp.setTab('admin')">
-        <span style="font-size:1.3rem;">⚙️</span>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span data-t="admin">الإدارة</span>
       </button>
     </nav>
@@ -81,7 +84,7 @@
     <div id="m-modal-body" class="modal-card"></div>
   </div>
 
-  <script src="/static/js/common.js?v=6"></script>
-  <script src="/static/js/mobile.js?v=6"></script>
+  <script src="/static/js/common.js?v=7"></script>
+  <script src="/static/js/mobile.js?v=7"></script>
 </body>
 </html>
