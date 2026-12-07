@@ -298,13 +298,13 @@ const MobileApp = {
     const bannersHtml = this.banners
       .map(
         (b) => `
-      <div class="banner-card" style="background:${b.bg_gradient};padding:14px;min-height:110px;margin-bottom:10px;max-width:100%;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts(false).then(()=>MobileApp.render());">
+      <div class="banner-card" style="background:${b.bg_gradient};padding:0.9rem;min-height:6.2rem;margin-bottom:0.6rem;max-width:100%;border-radius:1rem;" onclick="MobileApp.selectedCat=${b.link_category_id || "null"};MobileApp.loadProducts(false).then(()=>MobileApp.render());">
         <div style="min-width:0;flex:1;">
-          <span class="banner-badge">${AppCommon.pick(b, "badge")}</span>
-          <h3 style="margin:0 0 4px;font-size:1.05rem;">${AppCommon.pick(b, "title")}</h3>
-          <p style="font-size:0.78rem;margin:0;">${AppCommon.pick(b, "subtitle")}</p>
+          <span class="banner-badge" style="font-size:0.75rem;">${AppCommon.pick(b, "badge")}</span>
+          <h3 style="margin:0 0 0.25rem;font-size:1.05rem;">${AppCommon.pick(b, "title")}</h3>
+          <p style="font-size:0.8rem;margin:0;">${AppCommon.pick(b, "subtitle")}</p>
         </div>
-        ${b.image_url ? `<img src="${b.image_url}" style="width:74px;height:74px;border-radius:12px;object-fit:cover;flex-shrink:0;" />` : ""}
+        ${b.image_url ? `<img src="${b.image_url}" style="width:4.5rem;height:4.5rem;border-radius:0.75rem;object-fit:cover;flex-shrink:0;" />` : ""}
       </div>`
       )
       .join("");
