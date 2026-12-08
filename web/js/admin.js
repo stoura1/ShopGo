@@ -393,12 +393,18 @@ const AdminApp = {
       </div>
       <div class="data-table-wrap">
         <table>
-          <thead><tr><th>الصورة</th><th>المنتج (AR / FR)</th><th>الرمز الشريطي / QR CODE</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>ظهور بالرئيسية</th><th>الصورة</th><th>المنتج (AR / FR)</th><th>الرمز الشريطي / QR CODE</th><th>القسم</th><th>السعر</th><th>المخزون</th><th>إجراءات</th></tr></thead>
           <tbody>
             ${this.products
               .map(
                 (p) => `
               <tr>
+                <td>
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;">
+                    <input type="checkbox" ${p.is_active ? "checked" : ""} onchange="AdminApp.toggleProductActive(${p.id}, this.checked)" />
+                    <span id="prod-vis-${p.id}">${p.is_active ? "✅ يظهر" : "⛔ مخفي"}</span>
+                  </label>
+                </td>
                 <td><img src="${p.image_url || "/uploads/products/tomatoes.png"}" style="width:46px;height:46px;border-radius:10px;object-fit:cover;" /></td>
                 <td><strong>${p.name_ar}</strong><br/><small style="color:var(--muted);">${p.name_fr}</small></td>
                 <td>
@@ -413,7 +419,6 @@ const AdminApp = {
                 <td>
                   <input type="number" value="${p.stock}" style="width:72px;padding:4px 8px;border:1px solid var(--border);border-radius:8px;" onchange="AdminApp.quickStock(${p.id}, this.value)" />
                 </td>
-                <td>${p.is_active ? "✅ نشط" : "⛔ مخفي"}</td>
                 <td>
                   <button class="btn btn-sm" onclick="AdminApp.openProductModal(${p.id})">✏️</button>
                   <button class="btn btn-sm btn-danger" onclick="AdminApp.deleteProduct(${p.id})">🗑️</button>
@@ -450,6 +455,22 @@ const AdminApp = {
     try {
       await AppCommon.api(`/api/admin/products/${id}`, { method: "PATCH", body: { stock: Number(stockVal) } });
       AppCommon.toast("تم تحديث المخزون");
+    } catch (e) {
+      AppCommon.toast(e.message, "error");
+    }
+  },
+
+  async toggleProductActive(id, isActive) {
+    try {
+      const res = await AppCommon.api(`/api/admin/products/${id}`, {
+        method: "PATCH",
+        body: { is_active: isActive ? 1 : 0 },
+      });
+      const prod = this.products.find((x) => x.id === id);
+      if (prod) prod.is_active = res.product.is_active;
+      const lbl = document.getElementById(`prod-vis-${id}`);
+      if (lbl) lbl.textContent = isActive ? "✅ يظهر" : "⛔ مخفي";
+      AppCommon.toast(isActive ? "سيظهر المنتج في الصفحة الرئيسية" : "تم إخفاء المنتج من الصفحة الرئيسية");
     } catch (e) {
       AppCommon.toast(e.message, "error");
     }
@@ -776,7 +797,7 @@ const AdminApp = {
                 <label>نوع الخلفية</label>
                 <select id="br-bgmode" onchange="AdminApp.toggleBgModeInputs();AdminApp.updateBgPreview();">
                   <option value="color" ${bgMode === "color" ? "selected" : ""}>🎨 لون أو تدرج لوني</option>
-                  <option value="image" ${bgMode === "image" ? "selected" : ""}>🖼️ صورة خلفية ثابتة</option>
+                  <option value="image" ${bgMode === "image" ? "selected" : ""}>🖼️ صورة ثابتة</option>
                   <option value="slideshow" ${bgMode === "slideshow" ? "selected" : ""}>🎞️ مجموعة صور متغيرة تلقائياً</option>
                 </select>
               </div>

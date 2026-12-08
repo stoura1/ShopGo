@@ -869,16 +869,32 @@ const MobileApp = {
         .map(
           (p) => `
         <div style="background:#fff;border-radius:14px;padding:10px;border:1px solid var(--border);display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+          <input type="checkbox" ${p.is_active ? "checked" : ""} title="ظهور بالرئيسية" onchange="MobileApp.toggleMobileProductActive(${p.id}, this.checked)" />
           <img src="${p.image_url}" style="width:48px;height:48px;border-radius:10px;object-fit:cover;" />
-          <div style="flex:1;">
+          <div style="flex:1;min-width:0;">
             <div style="font-weight:700;font-size:0.88rem;">${AppCommon.pick(p, "name")}</div>
-            <div style="font-size:0.78rem;color:var(--muted);">${AppCommon.formatPrice(p.discount_price ?? p.price, this.settings)} • مخزون: ${p.stock}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">${AppCommon.formatPrice(p.discount_price ?? p.price, this.settings)} • مخزون: ${p.stock} • ${p.is_active ? "✅ ظاهر" : "⛔ مخفي"}</div>
           </div>
           <button class="btn btn-sm" onclick="MobileApp.openQuickProductModal(${p.id})">✏️</button>
         </div>`
         )
         .join("")}
     `;
+  },
+
+  async toggleMobileProductActive(id, isActive) {
+    try {
+      const res = await AppCommon.api(`/api/admin/products/${id}`, {
+        method: "PATCH",
+        body: { is_active: isActive ? 1 : 0 },
+      });
+      const prod = this.products.find((x) => x.id === id);
+      if (prod) prod.is_active = res.product.is_active;
+      AppCommon.toast(isActive ? "سيظهر المنتج في الصفحة الرئيسية" : "تم إخفاء المنتج من الصفحة الرئيسية");
+      this.render();
+    } catch (e) {
+      AppCommon.toast(e.message, "error");
+    }
   },
 
   openQuickProductModal(pid = null) {
