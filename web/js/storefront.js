@@ -59,8 +59,76 @@ const StoreApp = {
 
   registerSW() {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+    });
+    window.addEventListener("appinstalled", () => {
+      window.__deferredInstallPrompt = null;
+      AppCommon.toast(AppCommon.getLang() === "ar" ? "تم تثبيت تطبيق ShopGo على جهازك بنجاح ✅" : "Application ShopGo installée avec succès ✅");
+    });
+  },
+
+  async installMobileApp(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const isAr = AppCommon.getLang() === "ar";
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (isStandalone) {
+      window.location.href = "/mobile";
+      return;
+    }
+
+    const promptEvent = window.__deferredInstallPrompt;
+    if (promptEvent) {
+      try {
+        promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        window.__deferredInstallPrompt = null;
+        if (choice && choice.outcome === "accepted") {
+          AppCommon.toast(isAr ? "جاري تثبيت تطبيق ShopGo على هاتفك 📲" : "Installation de l'application ShopGo...");
+        }
+        return;
+      } catch {}
+    }
+
+    const ua = navigator.userAgent || "";
+    const isIos = /iPhone|iPad|iPod/i.test(ua);
+    const stepsHtml = isIos
+      ? (isAr
+          ? `<ol style="text-align:start;line-height:1.8;font-size:0.92rem;padding-inline-start:20px;">
+               <li>اضغط على زر المشاركة <strong>⬆️</strong> في شريط المتصفح بالأسفل.</li>
+               <li>اختر <strong>"إضافة إلى الشاشة الرئيسية" (Add to Home Screen)</strong> ثم <strong>إضافة</strong>.</li>
+             </ol>`
+          : `<ol style="text-align:start;line-height:1.8;font-size:0.92rem;padding-inline-start:20px;">
+               <li>Appuyez sur le bouton Partager <strong>⬆️</strong> en bas du navigateur.</li>
+               <li>Choisissez <strong>« Sur l'écran d'accueil »</strong> puis <strong>Ajouter</strong>.</li>
+             </ol>`)
+      : (isAr
+          ? `<ol style="text-align:start;line-height:1.8;font-size:0.92rem;padding-inline-start:20px;">
+               <li>اضغط على قائمة المتصفح <strong>(⋮)</strong> أعلى الشاشة.</li>
+               <li>اختر <strong>"تثبيت التطبيق" (Install app)</strong> أو <strong>"إضافة إلى الشاشة الرئيسية"</strong> لتثبيته مباشرة على الهاتف.</li>
+             </ol>`
+          : `<ol style="text-align:start;line-height:1.8;font-size:0.92rem;padding-inline-start:20px;">
+               <li>Ouvrez le menu du navigateur <strong>(⋮)</strong>.</li>
+               <li>Sélectionnez <strong>« Installer l'application »</strong> ou <strong>« Ajouter à l'écran d'accueil »</strong>.</li>
+             </ol>`);
+
+    this.openModal(`
+      <div style="text-align:center;">
+        <img src="/static/icons/icon-192.png" alt="ShopGo" style="width:72px;height:72px;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,0.1);" />
+        <h3 style="margin:10px 0 6px;">📲 ${AppCommon.t("mobileApp")} — ShopGo</h3>
+        <p style="font-size:0.86rem;color:var(--muted);margin:0 0 10px;">
+          ${isAr ? "ثبّت التطبيق مباشرة على شاشة هاتفك للتصفح والطلب السريع:" : "Installez l'application directement sur votre téléphone :"}
+        </p>
+        ${stepsHtml}
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <a href="/mobile" class="btn btn-primary" style="flex:1;justify-content:center;">📱 ${isAr ? "فتح تطبيق الهاتف الآن" : "Ouvrir l'application"}</a>
+          <button class="btn" onclick="StoreApp.closeModal()">${AppCommon.t("cancel")}</button>
+        </div>
+      </div>
+    `);
   },
 
   async refreshAll() {

@@ -1,7 +1,9 @@
 {
+  "id": "/mobile",
   "name": "ShopGo",
   "short_name": "ShopGo",
   "start_url": "/mobile",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#16a34a",

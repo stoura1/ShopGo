@@ -26,7 +26,7 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: clip;
-  touch-action: pan-y;
+  touch-action: auto;
   font-family: var(--font-family), "Cairo", "Segoe UI", Tahoma, sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -95,14 +95,14 @@ button, input, select, textarea { font-family: inherit; }
   font-size: 1.15rem;
 }
 .brand-logo {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
   background: linear-gradient(135deg, var(--primary-dark), var(--primary));
   color: #fff;
   display: grid;
   place-items: center;
-  font-size: 1.35rem;
+  font-size: 1.45rem;
   overflow: hidden;
   flex-shrink: 0;
 }
@@ -800,33 +800,51 @@ html.mobile-wide-ua {
 .top-utility-bar {
   background: #2c2d33;
   color: #e5e7eb;
-  font-size: 0.8rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.95rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .top-utility-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 7px 0;
+  gap: 14px;
+  padding: 12px 0;
   flex-wrap: wrap;
 }
 .top-utility-links {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .top-utility-links button, .top-utility-links a {
-  background: none;
-  border: none;
-  color: #e5e7eb;
-  font-size: 0.78rem;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f9fafb;
+  font-size: 0.94rem;
+  font-weight: 700;
   cursor: pointer;
-  padding: 0;
+  padding: 7px 14px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.15s;
 }
-.top-utility-links button:hover, .top-utility-links a:hover { color: #fbbf24; }
+.top-utility-links button:hover, .top-utility-links a:hover {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.5);
+}
+.top-utility-links .top-install-app-btn {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.top-utility-links .top-install-app-btn:hover {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+  color: #ffffff;
+}
 
 .boutique-header {
   background: rgba(255, 255, 255, 0.96);
@@ -840,17 +858,17 @@ html.mobile-wide-ua {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 14px 0;
+  gap: 22px;
+  padding: 20px 0;
   flex-wrap: wrap;
 }
 .boutique-search {
   flex: 1;
-  max-width: 540px;
+  max-width: 560px;
   min-width: 220px;
   display: flex;
   border: 1.5px solid #e2e8f0;
-  border-radius: 6px;
+  border-radius: 8px;
   overflow: hidden;
   background: #f8f9fa;
 }
@@ -858,9 +876,9 @@ html.mobile-wide-ua {
   flex: 1;
   border: none;
   background: transparent;
-  padding: 10px 14px;
+  padding: 12px 16px;
   outline: none;
-  font-size: 0.92rem;
+  font-size: 0.98rem;
 }
 .boutique-search button {
   background: var(--primary);
@@ -893,16 +911,16 @@ html.mobile-wide-ua {
 .main-nav-list {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   overflow-x: auto;
-  padding: 6px 0;
+  padding: 9px 0;
 }
 .main-nav-link {
   background: none;
   border: none;
-  padding: 7px 12px;
+  padding: 8px 14px;
   border-radius: 6px;
-  font-size: 0.86rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: #374151;
   white-space: nowrap;
@@ -1181,8 +1199,8 @@ html.mobile-wide-ua {
   .shop-layout { grid-template-columns: 1fr; }
   .shop-main { min-width: 0; max-width: 100%; }
   .shop-sidebar { order: 2; min-width: 0; }
-  .boutique-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; touch-action: pan-y; }
-  .boutique-card { min-width: 0; touch-action: pan-y; }
+  .boutique-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; touch-action: pan-x pan-y pinch-zoom; }
+  .boutique-card { min-width: 0; touch-action: pan-x pan-y pinch-zoom; }
   .boutique-card-body { padding: 10px; gap: 5px; }
   .boutique-prod-title {
     font-size: 0.9rem;
@@ -1193,9 +1211,9 @@ html.mobile-wide-ua {
     overflow: hidden;
   }
   .boutique-price-now { font-size: 0.98rem; }
-  .boutique-img-box { height: auto; aspect-ratio: 1 / 1; touch-action: pan-y; }
-  .boutique-img-box img { touch-action: pan-y; -webkit-user-drag: none; }
-  .boutique-header-main { gap: 10px; padding: 10px 0; }
+  .boutique-img-box { height: auto; aspect-ratio: 1 / 1; touch-action: pan-x pan-y pinch-zoom; }
+  .boutique-img-box img { touch-action: pan-x pan-y pinch-zoom; -webkit-user-drag: none; }
+  .boutique-header-main { gap: 12px; padding: 14px 0; }
   .boutique-search { min-width: 100%; order: 3; }
   .container { padding: 0 10px; }
   input, select, textarea { font-size: 16px; }

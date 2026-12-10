@@ -2,15 +2,22 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover" />
   <title>ShopGo - المتجر</title>
   <link rel="manifest" href="/manifest.json" />
   <meta name="theme-color" content="#16a34a" />
   <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <script>
+    window.__deferredInstallPrompt = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      window.__deferredInstallPrompt = e;
+    });
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=7" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=9" />
 </head>
 <body>
   <!-- Slim Top Utility Bar (No Admin Toolbar) -->
@@ -22,8 +29,7 @@
       </div>
       <div class="top-utility-links">
         <button onclick="StoreApp.openOrdersModal()">📦 <span data-t="trackOrder">تتبع الطلب</span></button>
-        <a href="/mobile">📱 <span data-t="mobileApp">تطبيق الهاتف</span></a>
-        <button onclick="StoreApp.openQrModal()">📷 QR</button>
+        <button id="install-app-btn" class="top-install-app-btn" onclick="StoreApp.installMobileApp(event)">📲 <span data-t="mobileApp">تطبيق الهاتف</span></button>
         <button id="lang-btn" onclick="StoreApp.toggleLang()">🌐 عربي / FR</button>
       </div>
     </div>
@@ -156,7 +162,7 @@
           <ul>
             <li><a href="#" onclick="event.preventDefault();StoreApp.openOrdersModal()"><span data-t="trackOrder">تتبع الطلب</span></a></li>
             <li><a href="#" onclick="event.preventDefault();StoreApp.openAuthModal()"><span data-t="account">حسابي</span></a></li>
-            <li><a href="/mobile">📱 <span data-t="mobileApp">تطبيق الهاتف (PWA)</span></a></li>
+            <li><a href="/mobile" onclick="StoreApp.installMobileApp(event)">📲 <span data-t="mobileApp">تطبيق الهاتف</span></a></li>
             <li><a href="#" onclick="event.preventDefault();StoreApp.openQrModal()">📷 <span data-t="scanQr">مسح QR للهاتف</span></a></li>
           </ul>
         </div>
@@ -190,7 +196,7 @@
     <div id="app-modal-body" class="modal-card"></div>
   </div>
 
-  <script src="/static/js/common.js?v=7"></script>
-  <script src="/static/js/storefront.js?v=7"></script>
+  <script src="/static/js/common.js?v=9"></script>
+  <script src="/static/js/storefront.js?v=9"></script>
 </body>
 </html>
