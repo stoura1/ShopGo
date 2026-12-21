@@ -17,7 +17,7 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@400;600;700;800&family=Changa:wght@400;600;700&family=Readex+Pro:wght@400;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/css/styles.css?v=12" />
+  <link rel="stylesheet" href="/static/css/styles.css?v=13" />
 </head>
 <body>
   <!-- Slim Top Utility Bar (No Admin Toolbar) -->
@@ -28,6 +28,8 @@
         <span id="announcement-bar" style="color:#fbbf24;font-weight:700;"></span>
       </div>
       <div class="top-utility-links">
+        <button id="top-music-play-btn" class="music-top-btn" style="display:none;" onclick="AppCommon.toggleMusicPlay()">▶️</button>
+        <button id="top-music-mute-btn" class="music-top-btn" style="display:none;" onclick="AppCommon.toggleMusicMute()">🔊</button>
         <button onclick="StoreApp.openOrdersModal()">📦 <span data-t="trackOrder">تتبع الطلب</span></button>
         <button id="install-app-btn" class="top-install-app-btn" onclick="StoreApp.installMobileApp(event)">📲 <span data-t="mobileApp">تطبيق الهاتف</span></button>
         <button id="lang-btn" onclick="StoreApp.toggleLang()">🌐 عربي / FR</button>
@@ -196,7 +198,9 @@
     <div id="app-modal-body" class="modal-card"></div>
   </div>
 
-  <script src="/static/js/common.js?v=12"></script>
-  <script src="/static/js/storefront.js?v=12"></script>
+  <div id="music-floating-dock" class="music-floating-dock" style="display:none;"></div>
+
+  <script src="/static/js/common.js?v=13"></script>
+  <script src="/static/js/storefront.js?v=13"></script>
 </body>
 </html>
