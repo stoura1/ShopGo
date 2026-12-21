@@ -1,10 +1,10 @@
-const CACHE_NAME = "shopgo-v11";
+const CACHE_NAME = "shopgo-v12";
 const SHELL_ASSETS = [
   "/mobile",
-  "/static/css/styles.css?v=11",
-  "/static/js/common.js?v=11",
-  "/static/js/mobile.js?v=11",
-  "/static/js/storefront.js?v=11",
+  "/static/css/styles.css?v=12",
+  "/static/js/common.js?v=12",
+  "/static/js/mobile.js?v=12",
+  "/static/js/storefront.js?v=12",
   "/manifest.json",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png"

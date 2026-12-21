@@ -105,6 +105,8 @@ def init_db():
                 mobile_nav_config TEXT NOT NULL DEFAULT '{}',
                 popup_ads_enabled INTEGER NOT NULL DEFAULT 1,
                 popup_ads_interval_seconds INTEGER NOT NULL DEFAULT 30,
+                popup_ads_max_width INTEGER NOT NULL DEFAULT 860,
+                popup_ads_image_height INTEGER NOT NULL DEFAULT 440,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -266,6 +268,8 @@ def init_db():
             ("mobile_nav_config", "TEXT NOT NULL DEFAULT '{}'"),
             ("popup_ads_enabled", "INTEGER NOT NULL DEFAULT 1"),
             ("popup_ads_interval_seconds", "INTEGER NOT NULL DEFAULT 30"),
+            ("popup_ads_max_width", "INTEGER NOT NULL DEFAULT 860"),
+            ("popup_ads_image_height", "INTEGER NOT NULL DEFAULT 440"),
         ]
         for col_name, col_def in new_cols:
             if col_name not in existing_cols:

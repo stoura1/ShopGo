@@ -84,6 +84,8 @@ class StoreSettingsUpdate(BaseModel):
     mobile_nav_config: Optional[str] = None
     popup_ads_enabled: Optional[int] = Field(default=None, ge=0, le=1)
     popup_ads_interval_seconds: Optional[int] = Field(default=None, ge=3, le=600)
+    popup_ads_max_width: Optional[int] = Field(default=None, ge=360, le=1400)
+    popup_ads_image_height: Optional[int] = Field(default=None, ge=160, le=800)
 
 
 class DeliveryZoneUpdate(BaseModel):
