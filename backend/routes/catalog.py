@@ -610,7 +610,7 @@ def delete_product(product_id: int, _admin: dict = Depends(require_admin)):
 
 @router.post("/admin/upload")
 def upload_image(payload: ImageUploadBase64, _admin: dict = Depends(require_admin)):
-    folder = payload.folder if payload.folder in {"banners", "branding"} else "products"
+    folder = payload.folder if payload.folder in {"banners", "branding", "ads"} else "products"
     raw_b64 = payload.data_base64
     if "," in raw_b64:
         raw_b64 = raw_b64.split(",", 1)[1]

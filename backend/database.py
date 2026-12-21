@@ -33,6 +33,7 @@ def init_db():
     os.makedirs(os.path.join(UPLOADS_DIR, "products"), exist_ok=True)
     os.makedirs(os.path.join(UPLOADS_DIR, "banners"), exist_ok=True)
     os.makedirs(os.path.join(UPLOADS_DIR, "branding"), exist_ok=True)
+    os.makedirs(os.path.join(UPLOADS_DIR, "ads"), exist_ok=True)
 
     with get_connection() as conn:
         conn.executescript(
@@ -102,6 +103,8 @@ def init_db():
                 bg_slideshow_seconds INTEGER NOT NULL DEFAULT 6,
                 bg_overlay_opacity REAL NOT NULL DEFAULT 0.78,
                 mobile_nav_config TEXT NOT NULL DEFAULT '{}',
+                popup_ads_enabled INTEGER NOT NULL DEFAULT 1,
+                popup_ads_interval_seconds INTEGER NOT NULL DEFAULT 30,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -130,6 +133,25 @@ def init_db():
                 link_category_id INTEGER DEFAULT NULL,
                 is_active INTEGER NOT NULL DEFAULT 1,
                 sort_order INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS popup_ads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_ar TEXT NOT NULL,
+                title_fr TEXT NOT NULL,
+                subtitle_ar TEXT NOT NULL DEFAULT '',
+                subtitle_fr TEXT NOT NULL DEFAULT '',
+                badge_ar TEXT NOT NULL DEFAULT '',
+                badge_fr TEXT NOT NULL DEFAULT '',
+                image_url TEXT NOT NULL DEFAULT '',
+                cta_label_ar TEXT NOT NULL DEFAULT '',
+                cta_label_fr TEXT NOT NULL DEFAULT '',
+                link_category_id INTEGER DEFAULT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                views_count INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
             CREATE TABLE IF NOT EXISTS categories (
@@ -242,6 +264,8 @@ def init_db():
             ("bg_slideshow_seconds", "INTEGER NOT NULL DEFAULT 6"),
             ("bg_overlay_opacity", "REAL NOT NULL DEFAULT 0.78"),
             ("mobile_nav_config", "TEXT NOT NULL DEFAULT '{}'"),
+            ("popup_ads_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("popup_ads_interval_seconds", "INTEGER NOT NULL DEFAULT 30"),
         ]
         for col_name, col_def in new_cols:
             if col_name not in existing_cols:

@@ -8,14 +8,21 @@ from ..auth import (
     verify_password,
 )
 from ..database import get_connection
-from ..schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest
+from ..schemas import (
+    AdminCustomerCreateRequest,
+    LoginRequest,
+    ProfileUpdateRequest,
+    RegisterRequest,
+)
 from ..supabase_client import (
     USER_BOOL_FIELDS,
     is_supabase_enabled,
     normalize_bool_fields,
     sb_auth_create_user,
+    sb_auth_delete_user,
     sb_auth_update_metadata,
     sb_auth_verify_password,
+    sb_delete,
     sb_insert,
     sb_patch,
     sb_rpc,
@@ -32,61 +39,85 @@ def _format_sb_user(row: dict) -> dict:
     return normalize_bool_fields(clean, USER_BOOL_FIELDS)
 
 
-@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest):
-    email = payload.email.strip().lower()
+def _create_customer_user(
+    name: str,
+    email: str,
+    password: str,
+    phone: str = "",
+    address: str = "",
+    is_active: int = 1,
+) -> dict:
+    clean_email = email.strip().lower()
+    clean_name = name.strip()
+    clean_phone = phone.strip()
+    clean_address = address.strip()
     if is_supabase_enabled():
-        existing = sb_select("users", {"email": f"eq.{email}", "select": "id", "limit": "1"}, single=True)
+        existing = sb_select(
+            "users", {"email": f"eq.{clean_email}", "select": "id", "limit": "1"}, single=True
+        )
         if existing:
             raise HTTPException(status_code=409, detail="Email already registered")
         auth_uid = sb_auth_create_user(
-            email=email,
-            password=payload.password,
-            name=payload.name.strip(),
-            phone=payload.phone.strip(),
+            email=clean_email,
+            password=password,
+            name=clean_name,
+            phone=clean_phone,
             role="customer",
         )
         created = sb_insert(
             "users",
             {
                 "auth_user_id": auth_uid,
-                "name": payload.name.strip(),
-                "email": email,
-                "phone": payload.phone.strip(),
-                "address": payload.address.strip(),
-                "password_hash": hash_password(payload.password),
+                "name": clean_name,
+                "email": clean_email,
+                "phone": clean_phone,
+                "address": clean_address,
+                "password_hash": hash_password(password),
                 "role": "customer",
-                "is_active": True,
+                "is_active": bool(is_active),
             },
         )
-        user = _format_sb_user(created)
-        token = create_token(user["id"], user["role"], user["email"])
-        return {"token": token, "user": user}
+        return _format_sb_user(created)
 
     with get_connection() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        existing = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (clean_email,)
+        ).fetchone()
         if existing:
             raise HTTPException(status_code=409, detail="Email already registered")
         cur = conn.execute(
             """
-            INSERT INTO users (name, email, phone, address, password_hash, role)
-            VALUES (?, ?, ?, ?, ?, 'customer')
+            INSERT INTO users (name, email, phone, address, password_hash, role, is_active)
+            VALUES (?, ?, ?, ?, ?, 'customer', ?)
             """,
             (
-                payload.name.strip(),
-                email,
-                payload.phone.strip(),
-                payload.address.strip(),
-                hash_password(payload.password),
+                clean_name,
+                clean_email,
+                clean_phone,
+                clean_address,
+                hash_password(password),
+                1 if is_active else 0,
             ),
         )
         user_id = cur.lastrowid
-        user = dict(
+        return dict(
             conn.execute(
                 "SELECT id, name, email, phone, address, role, is_active, created_at FROM users WHERE id = ?",
                 (user_id,),
             ).fetchone()
         )
+
+
+@router.post("/auth/register", status_code=status.HTTP_201_CREATED)
+def register(payload: RegisterRequest):
+    user = _create_customer_user(
+        name=payload.name,
+        email=payload.email,
+        password=payload.password,
+        phone=payload.phone,
+        address=payload.address,
+        is_active=1,
+    )
     token = create_token(user["id"], user["role"], user["email"])
     return {"token": token, "user": user}
 
@@ -213,3 +244,52 @@ def toggle_customer_active(user_id: int, admin: dict = Depends(require_admin)):
         new_status = 0 if row["is_active"] else 1
         conn.execute("UPDATE users SET is_active = ? WHERE id = ?", (new_status, user_id))
     return {"id": user_id, "is_active": new_status}
+
+
+@router.post("/admin/customers", status_code=status.HTTP_201_CREATED)
+def create_customer_by_admin(
+    payload: AdminCustomerCreateRequest,
+    _admin: dict = Depends(require_admin),
+):
+    user = _create_customer_user(
+        name=payload.name,
+        email=payload.email,
+        password=payload.password,
+        phone=payload.phone,
+        address=payload.address,
+        is_active=payload.is_active,
+    )
+    user["orders_count"] = 0
+    user["total_spent"] = 0
+    return {"customer": user}
+
+
+@router.delete("/admin/customers/{user_id}")
+def delete_customer(user_id: int, admin: dict = Depends(require_admin)):
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="Cannot delete your own admin account")
+
+    if is_supabase_enabled():
+        row = sb_select(
+            "users",
+            {"id": f"eq.{user_id}", "select": "id,role,auth_user_id", "limit": "1"},
+            single=True,
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found")
+        if row.get("role") == "admin":
+            raise HTTPException(status_code=400, detail="Cannot delete an admin account")
+        sb_delete("users", {"id": f"eq.{user_id}"})
+        if row.get("auth_user_id"):
+            sb_auth_delete_user(row["auth_user_id"])
+        return {"deleted": True, "id": user_id}
+
+    with get_connection() as conn:
+        row = conn.execute("SELECT id, role FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="User not found")
+        if row["role"] == "admin":
+            raise HTTPException(status_code=400, detail="Cannot delete an admin account")
+        conn.execute("UPDATE orders SET user_id = NULL WHERE user_id = ?", (user_id,))
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return {"deleted": True, "id": user_id}
