@@ -7,6 +7,7 @@ const AdminApp = {
   categories: [],
   banners: [],
   ads: [],
+  musicTracks: [],
   customers: [],
   deliveryZones: [],
   orderStatusFilter: "all",
@@ -81,7 +82,7 @@ const AdminApp = {
   },
 
   async loadAll() {
-    const [setRes, anaRes, ordRes, prodRes, catRes, banRes, adsRes, custRes, dzRes] = await Promise.all([
+    const [setRes, anaRes, ordRes, prodRes, catRes, banRes, adsRes, musicRes, custRes, dzRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/admin/analytics"),
       AppCommon.api("/api/admin/orders"),
@@ -89,6 +90,7 @@ const AdminApp = {
       AppCommon.api("/api/categories?include_inactive=true"),
       AppCommon.api("/api/banners?include_inactive=true"),
       AppCommon.api("/api/ads?include_inactive=true"),
+      AppCommon.api("/api/music?include_inactive=true"),
       AppCommon.api("/api/admin/customers"),
       AppCommon.api("/api/delivery/zones?include_inactive=true"),
     ]);
@@ -101,6 +103,7 @@ const AdminApp = {
     this.categories = catRes.categories;
     this.banners = banRes.banners;
     this.ads = adsRes.ads || [];
+    this.musicTracks = musicRes.tracks || [];
     this.customers = custRes.customers;
     this.deliveryZones = dzRes.zones;
     AppCommon.applyTheme(this.settings);
@@ -1054,6 +1057,233 @@ const AdminApp = {
     });
   },
 
+  viewMusic() {
+    const s = this.settings || {};
+    const enabled = Number(s.bg_music_enabled ?? 1) === 1;
+    const volPct = Math.round(Number(s.bg_music_volume ?? 0.35) * 100);
+    return `
+      <div class="section-head" style="margin-top:0;">
+        <h2 style="margin:0;">🎵 ${AppCommon.t("bgMusic")} (${this.musicTracks.length})</h2>
+        <button class="btn btn-primary" onclick="AdminApp.openMusicModal()">+ إضافة أغنية / ملف صوتي</button>
+      </div>
+
+      <div class="kpi-card" style="margin-bottom:16px;">
+        <h4 style="margin-top:0;">🎚️ إعدادات التشغيل التلقائي والصوت في المتجر وتطبيق الهاتف</h4>
+        <form onsubmit="AdminApp.saveMusicSettings(event)">
+          <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+              <input id="mu-enabled" type="checkbox" ${enabled ? "checked" : ""} />
+              تفعيل موسيقى الخلفية تلقائياً للزوار (مع زر تشغيل/إيقاف وكتم الصوت)
+            </label>
+            <div class="form-group" style="margin:0;min-width:230px;flex:1;max-width:320px;">
+              <label>مستوى الصوت الافتراضي (<span id="mu-vol-val">${volPct}%</span>)</label>
+              <input id="mu-volume" type="range" min="5" max="100" step="5" value="${volPct}" oninput="document.getElementById('mu-vol-val').textContent=this.value+'%'" />
+            </div>
+            <button class="btn btn-primary" type="submit">💾 حفظ الإعدادات</button>
+          </div>
+        </form>
+      </div>
+
+      ${
+        this.musicTracks.length
+          ? `<div class="data-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>الترتيب</th>
+                    <th>اسم الأغنية (عربي / FR)</th>
+                    <th>معاينة وتشغيل</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${this.musicTracks
+                    .map(
+                      (tr, idx) => `
+                    <tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark);font-weight:900;">${idx + 1}</span>
+                          <div style="display:flex;flex-direction:column;gap:2px;">
+                            <button class="btn btn-sm" style="padding:2px 7px;" ${idx === 0 ? "disabled" : ""} onclick="AdminApp.moveMusicOrder(${tr.id}, -1)" title="رفع للأعلى">⬆️</button>
+                            <button class="btn btn-sm" style="padding:2px 7px;" ${idx === this.musicTracks.length - 1 ? "disabled" : ""} onclick="AdminApp.moveMusicOrder(${tr.id}, 1)" title="إنزال للأسفل">⬇️</button>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <strong>${tr.title_ar}</strong><br/>
+                        <small style="color:var(--muted);">${tr.title_fr}</small><br/>
+                        <small style="color:#64748b;font-family:monospace;word-break:break-all;">${tr.audio_url}</small>
+                      </td>
+                      <td>
+                        <audio controls preload="none" src="${tr.audio_url}" style="max-width:260px;height:38px;"></audio>
+                      </td>
+                      <td>
+                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;">
+                          <input type="checkbox" ${tr.is_active ? "checked" : ""} onchange="AdminApp.toggleMusicTrackActive(${tr.id}, this.checked)" />
+                          <span>${tr.is_active ? "✅ مفعّلة" : "⛔ مخفية"}</span>
+                        </label>
+                      </td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button class="btn btn-sm" onclick="AdminApp.openMusicModal(${tr.id})">✏️</button>
+                          <button class="btn btn-sm btn-danger" onclick="AdminApp.deleteMusicTrack(${tr.id})">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : `<div class="kpi-card" style="text-align:center;padding:28px;color:var(--muted);">لا توجد أغاني بعد. أضف أول أغنية الآن!</div>`
+      }
+    `;
+  },
+
+  async saveMusicSettings(e) {
+    e.preventDefault();
+    const vol = Math.max(0.05, Math.min(1, Number(document.getElementById("mu-volume").value || 35) / 100));
+    await AppCommon.api("/api/admin/store/settings", {
+      method: "PUT",
+      body: {
+        bg_music_enabled: document.getElementById("mu-enabled").checked ? 1 : 0,
+        bg_music_volume: vol,
+      },
+    });
+    AppCommon.toast("تم حفظ إعدادات موسيقى الخلفية");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  openMusicModal(id = null) {
+    const tr = id ? this.musicTracks.find((x) => x.id === id) : null;
+    const nextOrder = this.musicTracks.length ? Math.max(...this.musicTracks.map((x) => Number(x.sort_order || 0))) + 1 : 1;
+    this.openModal(`
+      <h3 style="margin-top:0;">${tr ? "✏️ تعديل الأغنية" : "🎵 إضافة أغنية جديدة"}</h3>
+      <form onsubmit="AdminApp.saveMusicTrack(event, ${tr ? tr.id : "null"})">
+        <div class="form-grid">
+          <div class="form-group"><label>اسم الأغنية (عربي)</label><input id="mu-tar" value="${tr ? tr.title_ar : ""}" placeholder="مثال: موسيقى هادئة للمتجر" required /></div>
+          <div class="form-group"><label>Titre (FR)</label><input id="mu-tfr" value="${tr ? tr.title_fr : ""}" placeholder="Ex: Musique d'ambiance" required /></div>
+        </div>
+        <div class="form-group">
+          <label>ملف الصوت (رفع ملف MP3 / WAV / OGG من جهازك أو وضع رابط مباشر)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input id="mu-url" style="flex:1;min-width:200px;" value="${tr ? tr.audio_url : ""}" placeholder="/uploads/music/... أو https://..." required />
+            <input type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.webm" onchange="AdminApp.uploadAudioFile(this, 'mu-url')" />
+          </div>
+          <div id="mu-upload-status" style="font-size:0.78rem;color:var(--muted);margin-top:4px;"></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>الترتيب</label><input id="mu-ord" type="number" value="${tr ? tr.sort_order : nextOrder}" required /></div>
+        </div>
+        <label style="display:block;margin-bottom:14px;"><input id="mu-act" type="checkbox" ${!tr || tr.is_active ? "checked" : ""} /> مفعّلة وتعمل في المتجر والتطبيق</label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" type="submit">${AppCommon.t("save")}</button>
+          <button class="btn" type="button" onclick="AdminApp.closeModal()">${AppCommon.t("cancel")}</button>
+        </div>
+      </form>
+    `);
+  },
+
+  async uploadAudioFile(input, targetId) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById("mu-upload-status");
+    if (statusEl) statusEl.textContent = `⏳ جاري رفع "${file.name}" (${(file.size / 1024 / 1024).toFixed(1)} MB)...`;
+    try {
+      const headers = {
+        "X-Filename": encodeURIComponent(file.name),
+        "Content-Type": file.type || "application/octet-stream",
+      };
+      const token = AppCommon.getToken();
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+      const res = await fetch("/api/admin/upload-audio", { method: "POST", headers, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+      document.getElementById(targetId).value = data.url;
+      const baseTitle = file.name.replace(/\.[^/.]+$/, "");
+      const tarEl = document.getElementById("mu-tar");
+      const tfrEl = document.getElementById("mu-tfr");
+      if (tarEl && !tarEl.value.trim()) tarEl.value = baseTitle;
+      if (tfrEl && !tfrEl.value.trim()) tfrEl.value = baseTitle;
+      if (statusEl) statusEl.textContent = "✅ تم رفع الملف الصوتي بنجاح";
+      AppCommon.toast("تم رفع الملف الصوتي بنجاح");
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `⚠️ ${err.message}`;
+      AppCommon.toast(err.message, "error");
+    }
+  },
+
+  async saveMusicTrack(e, id) {
+    e.preventDefault();
+    const body = {
+      title_ar: document.getElementById("mu-tar").value.trim(),
+      title_fr: document.getElementById("mu-tfr").value.trim(),
+      audio_url: document.getElementById("mu-url").value.trim(),
+      sort_order: Number(document.getElementById("mu-ord").value || 0),
+      is_active: document.getElementById("mu-act").checked ? 1 : 0,
+    };
+    if (id) await AppCommon.api(`/api/admin/music/${id}`, { method: "PUT", body });
+    else await AppCommon.api("/api/admin/music", { method: "POST", body });
+    this.closeModal();
+    AppCommon.toast("تم حفظ الأغنية بنجاح");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  async toggleMusicTrackActive(id, isActive) {
+    const tr = this.musicTracks.find((x) => x.id === id);
+    if (!tr) return;
+    await AppCommon.api(`/api/admin/music/${id}`, {
+      method: "PUT",
+      body: {
+        title_ar: tr.title_ar,
+        title_fr: tr.title_fr,
+        audio_url: tr.audio_url,
+        sort_order: tr.sort_order || 0,
+        is_active: isActive ? 1 : 0,
+      },
+    });
+    AppCommon.toast(isActive ? "تم تفعيل الأغنية" : "تم إيقاف الأغنية");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  async deleteMusicTrack(id) {
+    if (!confirm(AppCommon.t("confirmDelete"))) return;
+    await AppCommon.api(`/api/admin/music/${id}`, { method: "DELETE" });
+    AppCommon.toast("تم حذف الأغنية");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  async moveMusicOrder(id, dir) {
+    const idx = this.musicTracks.findIndex((t) => t.id === id);
+    const swapIdx = idx + dir;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= this.musicTracks.length) return;
+    const reordered = [...this.musicTracks];
+    const [item] = reordered.splice(idx, 1);
+    reordered.splice(swapIdx, 0, item);
+    await Promise.all(
+      reordered.map((tr, i) =>
+        AppCommon.api(`/api/admin/music/${tr.id}`, {
+          method: "PUT",
+          body: {
+            title_ar: tr.title_ar,
+            title_fr: tr.title_fr,
+            audio_url: tr.audio_url,
+            is_active: tr.is_active ? 1 : 0,
+            sort_order: i + 1,
+          },
+        })
+      )
+    );
+    await this.loadAll();
+    this.renderTab();
+  },
+
   viewBranding() {
     const s = this.settings;
     const fonts = ["Cairo", "Tajawal", "Almarai", "Readex Pro", "Changa", "Segoe UI"];
@@ -1298,6 +1528,7 @@ const AdminApp = {
     else if (this.tab === "categories") box.innerHTML = this.viewCategories();
     else if (this.tab === "banners") box.innerHTML = this.viewBanners();
     else if (this.tab === "ads") box.innerHTML = this.viewAds();
+    else if (this.tab === "music") box.innerHTML = this.viewMusic();
     else if (this.tab === "branding") {
       box.innerHTML = this.viewBranding();
       this.toggleBgModeInputs();
