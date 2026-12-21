@@ -22,8 +22,8 @@ class FreshMarketE2ETest(unittest.TestCase):
         cls.proc = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "backend.main:app", "--host", "127.0.0.1", "--port", str(PORT)],
             env=env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         for _ in range(30):
             try:
@@ -286,6 +286,8 @@ class FreshMarketE2ETest(unittest.TestCase):
                 "bg_images": '["/uploads/banners/banner_fresh.png","/uploads/banners/banner_dairy.png"]',
                 "bg_slideshow_seconds": 5,
                 "bg_overlay_opacity": 0.75,
+                "popup_ads_enabled": 1,
+                "popup_ads_interval_seconds": 15,
             },
         )
         self.assertEqual(r_set.status_code, 200)
@@ -296,10 +298,83 @@ class FreshMarketE2ETest(unittest.TestCase):
         self.assertEqual(sdata["bg_mode"], "slideshow")
         self.assertEqual(sdata["bg_slideshow_seconds"], 5)
         self.assertEqual(sdata["bg_overlay_opacity"], 0.75)
+        self.assertEqual(sdata["popup_ads_enabled"], 1)
+        self.assertEqual(sdata["popup_ads_interval_seconds"], 15)
         self.assertEqual(sdata["hero_title_ar"], "أهلاً بكم في متجرنا")
         self.assertEqual(sdata["all_products_title_ar"], "منتجاتنا الطازجة")
         self.assertEqual(sdata["add_to_cart_label_ar"], "اشترِ الآن")
         self.assertEqual(sdata["footer_text_ar"], "توصيل سريع طوال الأسبوع")
+
+        # Admin create & delete customer
+        r_new_cust = requests.post(
+            f"{BASE_URL}/api/admin/customers",
+            headers=headers,
+            json={
+                "name": "عميل تجريبي جديد",
+                "email": "newcust_admin@test.com",
+                "password": "pass1234",
+                "phone": "22334455",
+                "address": "مرناق المركز",
+                "is_active": 1,
+            },
+        )
+        self.assertEqual(r_new_cust.status_code, 201)
+        new_cust_id = r_new_cust.json()["customer"]["id"]
+        r_custs = requests.get(f"{BASE_URL}/api/admin/customers", headers=headers)
+        self.assertTrue(any(c["id"] == new_cust_id for c in r_custs.json()["customers"]))
+        r_del_cust = requests.delete(f"{BASE_URL}/api/admin/customers/{new_cust_id}", headers=headers)
+        self.assertEqual(r_del_cust.status_code, 200)
+        r_custs_after = requests.get(f"{BASE_URL}/api/admin/customers", headers=headers)
+        self.assertFalse(any(c["id"] == new_cust_id for c in r_custs_after.json()["customers"]))
+
+        # Popup ads CRUD & view counting
+        r_ad = requests.post(
+            f"{BASE_URL}/api/admin/ads",
+            headers=headers,
+            json={
+                "title_ar": "عرض الصباح",
+                "title_fr": "Offre du matin",
+                "subtitle_ar": "خصم 20% على الفواكه",
+                "subtitle_fr": "20% sur les fruits",
+                "badge_ar": "عرض خاص",
+                "badge_fr": "Promo",
+                "image_url": "/uploads/banners/banner_fresh.png",
+                "cta_label_ar": "تصفح",
+                "cta_label_fr": "Voir",
+                "is_active": 1,
+                "sort_order": 1,
+            },
+        )
+        self.assertEqual(r_ad.status_code, 200)
+        ad_id = r_ad.json()["ad"]["id"]
+        r_ads_list = requests.get(f"{BASE_URL}/api/ads")
+        self.assertEqual(r_ads_list.status_code, 200)
+        self.assertTrue(any(a["id"] == ad_id for a in r_ads_list.json()["ads"]))
+
+        r_v1 = requests.post(f"{BASE_URL}/api/ads/{ad_id}/view")
+        r_v2 = requests.post(f"{BASE_URL}/api/ads/{ad_id}/view")
+        self.assertEqual(r_v1.status_code, 200)
+        self.assertEqual(r_v2.json()["views_count"], 2)
+
+        r_ad_upd = requests.put(
+            f"{BASE_URL}/api/admin/ads/{ad_id}",
+            headers=headers,
+            json={
+                "title_ar": "عرض الصباح المحدث",
+                "title_fr": "Offre du matin MAJ",
+                "subtitle_ar": "خصم 25%",
+                "subtitle_fr": "25% remise",
+                "badge_ar": "حصري",
+                "badge_fr": "Exclusif",
+                "image_url": "/uploads/banners/banner_fresh.png",
+                "is_active": 1,
+                "sort_order": 2,
+            },
+        )
+        self.assertEqual(r_ad_upd.status_code, 200)
+        self.assertEqual(r_ad_upd.json()["ad"]["views_count"], 2)
+        r_ad_del = requests.delete(f"{BASE_URL}/api/admin/ads/{ad_id}", headers=headers)
+        self.assertEqual(r_ad_del.status_code, 200)
 
         # Delete created test product & clean uploaded file
         r_del = requests.delete(f"{BASE_URL}/api/admin/products/{pid}", headers=headers)

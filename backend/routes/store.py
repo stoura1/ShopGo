@@ -13,6 +13,7 @@ from ..schemas import (
     BannerPayload,
     DeliveryQuoteRequest,
     DeliveryZoneUpdate,
+    PopupAdPayload,
     StoreSettingsUpdate,
 )
 from ..supabase_client import (
@@ -23,6 +24,7 @@ from ..supabase_client import (
     sb_delete,
     sb_insert,
     sb_patch,
+    sb_rpc,
     sb_select,
 )
 
@@ -288,6 +290,140 @@ def delete_banner(banner_id: int, _admin: dict = Depends(require_admin)):
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Banner not found")
     return {"deleted": True, "id": banner_id}
+
+
+@router.get("/ads")
+def list_popup_ads(include_inactive: bool = False):
+    if is_supabase_enabled():
+        params = {"order": "sort_order.asc,id.asc"}
+        if not include_inactive:
+            params["is_active"] = "eq.true"
+        rows = sb_select("popup_ads", params) or []
+        return {"ads": [normalize_bool_fields(r, SIMPLE_ACTIVE_FIELDS) for r in rows]}
+
+    with get_connection() as conn:
+        if include_inactive:
+            rows = conn.execute("SELECT * FROM popup_ads ORDER BY sort_order ASC, id ASC").fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM popup_ads WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+            ).fetchall()
+    return {"ads": [dict(r) for r in rows]}
+
+
+@router.post("/ads/{ad_id}/view")
+def record_popup_ad_view(ad_id: int):
+    if is_supabase_enabled():
+        row = sb_select("popup_ads", {"id": f"eq.{ad_id}", "select": "id", "limit": "1"}, single=True)
+        if not row:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+        views = sb_rpc("increment_popup_ad_view", {"p_ad_id": ad_id})
+        return {"id": ad_id, "views_count": int(views or 0)}
+
+    with get_connection() as conn:
+        cur = conn.execute(
+            "UPDATE popup_ads SET views_count = views_count + 1, updated_at = datetime('now') WHERE id = ?",
+            (ad_id,),
+        )
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+        row = conn.execute("SELECT views_count FROM popup_ads WHERE id = ?", (ad_id,)).fetchone()
+    return {"id": ad_id, "views_count": row["views_count"]}
+
+
+@router.post("/admin/ads")
+def create_popup_ad(payload: PopupAdPayload, _admin: dict = Depends(require_admin)):
+    if is_supabase_enabled():
+        data = payload.model_dump()
+        data["is_active"] = bool(data["is_active"])
+        row = sb_insert("popup_ads", data)
+        return {"ad": normalize_bool_fields(row, SIMPLE_ACTIVE_FIELDS)}
+
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO popup_ads (
+                title_ar, title_fr, subtitle_ar, subtitle_fr, badge_ar, badge_fr,
+                image_url, cta_label_ar, cta_label_fr, link_category_id,
+                is_active, sort_order
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload.title_ar,
+                payload.title_fr,
+                payload.subtitle_ar,
+                payload.subtitle_fr,
+                payload.badge_ar,
+                payload.badge_fr,
+                payload.image_url,
+                payload.cta_label_ar,
+                payload.cta_label_fr,
+                payload.link_category_id,
+                payload.is_active,
+                payload.sort_order,
+            ),
+        )
+        row = conn.execute("SELECT * FROM popup_ads WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return {"ad": dict(row)}
+
+
+@router.put("/admin/ads/{ad_id}")
+def update_popup_ad(ad_id: int, payload: PopupAdPayload, _admin: dict = Depends(require_admin)):
+    if is_supabase_enabled():
+        data = payload.model_dump()
+        data["is_active"] = bool(data["is_active"])
+        data["updated_at"] = datetime.now(timezone.utc).isoformat()
+        row = sb_patch("popup_ads", {"id": f"eq.{ad_id}"}, data)
+        if not row:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+        return {"ad": normalize_bool_fields(row, SIMPLE_ACTIVE_FIELDS)}
+
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM popup_ads WHERE id = ?", (ad_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+        conn.execute(
+            """
+            UPDATE popup_ads SET
+                title_ar = ?, title_fr = ?, subtitle_ar = ?, subtitle_fr = ?,
+                badge_ar = ?, badge_fr = ?, image_url = ?, cta_label_ar = ?,
+                cta_label_fr = ?, link_category_id = ?, is_active = ?, sort_order = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (
+                payload.title_ar,
+                payload.title_fr,
+                payload.subtitle_ar,
+                payload.subtitle_fr,
+                payload.badge_ar,
+                payload.badge_fr,
+                payload.image_url,
+                payload.cta_label_ar,
+                payload.cta_label_fr,
+                payload.link_category_id,
+                payload.is_active,
+                payload.sort_order,
+                ad_id,
+            ),
+        )
+        row = conn.execute("SELECT * FROM popup_ads WHERE id = ?", (ad_id,)).fetchone()
+    return {"ad": dict(row)}
+
+
+@router.delete("/admin/ads/{ad_id}")
+def delete_popup_ad(ad_id: int, _admin: dict = Depends(require_admin)):
+    if is_supabase_enabled():
+        deleted = sb_delete("popup_ads", {"id": f"eq.{ad_id}"})
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+        return {"deleted": True, "id": ad_id}
+
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM popup_ads WHERE id = ?", (ad_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Popup ad not found")
+    return {"deleted": True, "id": ad_id}
 
 
 def _get_lan_ip() -> str:

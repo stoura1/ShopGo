@@ -76,6 +76,10 @@ const I18N = {
     scanQr: "مسح QR للهاتف",
     uploadImage: "رفع صورة من الجهاز",
     branding: "الشعارات والكتابة والعناوين",
+    popupAds: "الإشهارات والإعلانات",
+    skipAd: "تخطي",
+    viewAdOffer: "تصفح العرض",
+    adViews: "المشاهدات",
   },
   fr: {
     all: "Tout",
@@ -154,6 +158,10 @@ const I18N = {
     scanQr: "QR Code Mobile",
     uploadImage: "Importer une image",
     branding: "Logo, Textes & Titres",
+    popupAds: "Publicités Pop-up",
+    skipAd: "Passer",
+    viewAdOffer: "Voir l'offre",
+    adViews: "Vues",
   },
 };
 
@@ -493,6 +501,80 @@ const AppCommon = {
         }
         <button class="btn btn-primary" style="width:100%;margin-top:8px;" onclick="${closeOnClick}">OK</button>
       </div>`;
+  },
+  renderPopupAd(ad, settings, skipHandler, actionHandler = "") {
+    if (!ad) return "";
+    const isAr = this.getLang() === "ar";
+    const badge = this.pick(ad, "badge");
+    const title = this.pick(ad, "title");
+    const subtitle = this.pick(ad, "subtitle");
+    const ctaLabel = this.pick(ad, "cta_label") || this.t("viewAdOffer");
+    const hasAction = Boolean(ad.link_category_id && actionHandler);
+    return `
+      <div style="text-align:center;padding:6px 4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="display:inline-block;background:var(--primary-soft);color:var(--primary-dark);padding:5px 14px;border-radius:999px;font-weight:800;font-size:0.86rem;">
+            ${badge || (isAr ? "📢 عرض خاص" : "📢 Offre spéciale")}
+          </span>
+          <button type="button" class="btn btn-sm" onclick="${skipHandler}" style="border-radius:999px;padding:4px 12px;font-weight:800;">
+            ${this.t("skipAd")} ✕
+          </button>
+        </div>
+        ${
+          ad.image_url
+            ? `<div style="margin:8px 0 12px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#f8fafc;">
+                 <img src="${ad.image_url}" alt="${title}" style="width:100%;max-height:240px;object-fit:cover;display:block;" />
+               </div>`
+            : `<div style="font-size:3rem;line-height:1.1;margin:10px 0;">📢</div>`
+        }
+        <h3 style="margin:6px 0 6px;font-size:1.22rem;color:#0f172a;">${title}</h3>
+        ${
+          subtitle
+            ? `<div class="receipt-box" style="text-align:${isAr ? "right" : "left"};font-size:0.92rem;color:#334155;line-height:1.65;">
+                 ${subtitle}
+               </div>`
+            : ""
+        }
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          ${
+            hasAction
+              ? `<button type="button" class="btn btn-primary" style="flex:1;" onclick="${actionHandler}">${ctaLabel}</button>`
+              : ""
+          }
+          <button type="button" class="btn ${hasAction ? "" : "btn-primary"}" style="${hasAction ? "" : "width:100%;"}" onclick="${skipHandler}">
+            ${this.t("skipAd")}
+          </button>
+        </div>
+      </div>`;
+  },
+  stopPopupAdScheduler() {
+    if (window.__shopgoAdTimer) {
+      clearInterval(window.__shopgoAdTimer);
+      window.__shopgoAdTimer = null;
+    }
+  },
+  startPopupAdScheduler({ ads, settings, isModalOpen, openModal, closeModal, onCategoryJump, appVar }) {
+    this.stopPopupAdScheduler();
+    const list = Array.isArray(ads) ? ads.filter((a) => Number(a.is_active ?? 1) === 1) : [];
+    const enabled = Number(settings?.popup_ads_enabled ?? 1) === 1;
+    if (!enabled || !list.length) return;
+    const intervalMs = Math.max(3, Number(settings?.popup_ads_interval_seconds || 30)) * 1000;
+    window.__shopgoAdList = list;
+    if (typeof window.__shopgoAdIndex !== "number") window.__shopgoAdIndex = 0;
+
+    const showNext = () => {
+      if (isModalOpen && isModalOpen()) return;
+      const curList = window.__shopgoAdList || [];
+      if (!curList.length) return;
+      const ad = curList[window.__shopgoAdIndex % curList.length];
+      window.__shopgoAdIndex = (window.__shopgoAdIndex + 1) % curList.length;
+      const skipCode = `${appVar}.closeModal()`;
+      const actionCode = ad.link_category_id ? `${appVar}.jumpFromAd(${ad.link_category_id})` : "";
+      openModal(this.renderPopupAd(ad, settings, skipCode, actionCode));
+      fetch(`/api/ads/${ad.id}/view`, { method: "POST" }).catch(() => {});
+    };
+
+    window.__shopgoAdTimer = setInterval(showNext, intervalMs);
   },
 };
 
