@@ -1,6 +1,7 @@
 const StoreApp = {
   settings: null,
   banners: [],
+  ads: [],
   categories: [],
   products: [],
   popularProducts: [],
@@ -132,15 +133,17 @@ const StoreApp = {
   },
 
   async refreshAll() {
-    const [settingsRes, bannersRes, catRes, popRes, zonesRes] = await Promise.all([
+    const [settingsRes, bannersRes, adsRes, catRes, popRes, zonesRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/banners"),
+      AppCommon.api("/api/ads"),
       AppCommon.api("/api/categories"),
       AppCommon.api("/api/products?featured=true&orderby=popularity&page=1&per_page=4"),
       AppCommon.api("/api/delivery/zones"),
     ]);
     this.settings = settingsRes.settings;
     this.banners = bannersRes.banners;
+    this.ads = adsRes.ads || [];
     this.categories = catRes.categories;
     this.popularProducts = popRes.products.slice(0, 4);
     this.deliveryZones = zonesRes.zones || [];
@@ -153,6 +156,27 @@ const StoreApp = {
     this.renderBanners();
     this.renderNavigationAndSidebar();
     this.renderCart();
+    this.startPopupAds();
+  },
+
+  startPopupAds() {
+    AppCommon.startPopupAdScheduler({
+      ads: this.ads,
+      settings: this.settings,
+      isModalOpen: () => document.getElementById("app-modal")?.classList.contains("open"),
+      openModal: (html) => this.openModal(html),
+      closeModal: () => this.closeModal(),
+      appVar: "StoreApp",
+    });
+  },
+
+  jumpFromAd(categoryId) {
+    this.closeModal();
+    this.selectedCategoryId = categoryId;
+    this.page = 1;
+    this.loadProducts(false);
+    const grid = document.getElementById("products-grid");
+    if (grid) grid.scrollIntoView({ behavior: "smooth", block: "start" });
   },
 
   async loadProducts(append = false) {

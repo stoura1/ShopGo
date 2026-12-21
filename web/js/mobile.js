@@ -3,6 +3,7 @@ const MobileApp = {
   adminSubTab: "orders",
   settings: null,
   banners: [],
+  ads: [],
   categories: [],
   products: [],
   selectedCat: null,
@@ -64,14 +65,16 @@ const MobileApp = {
   },
 
   async refresh() {
-    const [setRes, banRes, catRes, dzRes] = await Promise.all([
+    const [setRes, banRes, adsRes, catRes, dzRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/banners"),
+      AppCommon.api("/api/ads"),
       AppCommon.api("/api/categories"),
       AppCommon.api("/api/delivery/zones"),
     ]);
     this.settings = setRes.settings;
     this.banners = banRes.banners;
+    this.ads = adsRes.ads || [];
     this.categories = catRes.categories;
     this.deliveryZones = dzRes.zones || [];
     if (!this.selectedImadaId && this.deliveryZones.length) {
@@ -87,6 +90,28 @@ const MobileApp = {
     }
     this.updateHeader();
     this.render();
+    this.startPopupAds();
+  },
+
+  startPopupAds() {
+    AppCommon.startPopupAdScheduler({
+      ads: this.ads,
+      settings: this.settings,
+      isModalOpen: () => document.getElementById("m-modal")?.classList.contains("open"),
+      openModal: (html) => {
+        document.getElementById("m-modal-body").innerHTML = html;
+        document.getElementById("m-modal").classList.add("open");
+      },
+      closeModal: () => this.closeModal(),
+      appVar: "MobileApp",
+    });
+  },
+
+  jumpFromAd(categoryId) {
+    this.closeModal();
+    this.selectedCat = categoryId;
+    this.page = 1;
+    this.loadProducts(false).then(() => this.setTab("home"));
   },
 
   async loadProducts(append = false) {
@@ -829,7 +854,7 @@ const MobileApp = {
       <h3 style="margin:6px 0 10px;">⚙️ إدارة المتجر من الهاتف</h3>
       <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;">
         <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">مبيعات اليوم</div><div style="font-weight:800;color:var(--primary-dark);">${AppCommon.formatPrice(k.today_revenue, this.settings)}</div></div>
-        <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">قيد التنفيذ</div><div style="font-weight:800;color:var(--warning);">${k.pending_orders}</div></div>
+        <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.75rem;">قيد التنفيذ</div><div style="font-size:1.75rem;font-weight:900;line-height:1.15;color:var(--warning);">${k.pending_orders}</div></div>
         <div class="kpi-card" style="padding:10px;"><div class="kpi-label" style="font-size:0.7rem;">نقص مخزون</div><div style="font-weight:800;color:var(--danger);">${k.low_stock_count}</div></div>
       </div>
 
@@ -851,7 +876,7 @@ const MobileApp = {
         (o) => `
       <div style="background:#fff;border-radius:14px;padding:12px;border:1px solid var(--border);margin-bottom:8px;">
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>${o.order_number}</strong>
+          <strong style="font-size:1.1rem;font-weight:900;color:var(--primary-dark);">${o.order_number}</strong>
           <strong>${AppCommon.formatPrice(o.total, this.settings)}</strong>
         </div>
         <div style="font-size:0.8rem;color:var(--muted);margin:4px 0;">
