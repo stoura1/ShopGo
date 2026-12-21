@@ -210,6 +210,30 @@ const MobileApp = {
     const topAccBtn = document.getElementById("m-top-account-btn");
     if (topCartBtn) topCartBtn.classList.toggle("active", this.tab === "cart");
     if (topAccBtn) topAccBtn.classList.toggle("active", this.tab === "account");
+
+    this.updateBottomNav(cartCount);
+  },
+
+  updateBottomNav(cartCount) {
+    const navCfg = AppCommon.getMobileNavConfig(this.settings);
+    const lang = AppCommon.getLang();
+    for (const k of AppCommon.MOBILE_NAV_KEYS) {
+      const cfg = navCfg[k];
+      const lblEl = document.querySelector(`[data-nav-label="${k}"]`);
+      if (lblEl) {
+        lblEl.textContent = lang === "fr" ? (cfg.label_fr || cfg.label_ar) : (cfg.label_ar || cfg.label_fr);
+      }
+      const icoEl = document.querySelector(`[data-nav-icon="${k}"]`);
+      if (icoEl) {
+        const sizePx = k === "home" ? 30 : 28;
+        icoEl.innerHTML = AppCommon.renderMobileNavIcon(cfg.icon, k, sizePx);
+      }
+    }
+    const navBadge = document.getElementById("m-nav-cart-badge");
+    if (navBadge) {
+      navBadge.textContent = cartCount;
+      navBadge.style.display = cartCount > 0 ? "inline-grid" : "none";
+    }
   },
 
   setTab(tab) {
@@ -951,6 +975,23 @@ const MobileApp = {
       .map((f) => `<option value="${f}" ${s.font_family === f ? "selected" : ""}>${f}</option>`)
       .join("");
     const bgImagesText = AppCommon.parseBgImages(s.bg_images).join("\n");
+    const navCfg = AppCommon.getMobileNavConfig(s);
+    const navLabelsAr = { orders: "الطلبات", categories: "الأقسام", home: "الرئيسية", cart: "السلة", account: "حسابي" };
+    const navEditorsHtml = AppCommon.MOBILE_NAV_KEYS.map((k) => {
+      const item = navCfg[k];
+      return `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;background:#f8fafc;">
+          <div style="font-weight:800;font-size:0.84rem;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+            <span>${AppCommon.renderMobileNavIcon(item.icon, k, 20)}</span>
+            <span>أيقونة ${navLabelsAr[k]}</span>
+          </div>
+          <div class="form-grid" style="gap:8px;">
+            <div class="form-group" style="margin:0;"><label>الاسم (عربي)</label><input id="ms-nav-${k}-ar" value="${item.label_ar}" /></div>
+            <div class="form-group" style="margin:0;"><label>Nom (FR)</label><input id="ms-nav-${k}-fr" value="${item.label_fr}" /></div>
+            <div class="form-group" style="margin:0;"><label>الأيقونة (مفتاح أو Emoji أو رابط)</label><input id="ms-nav-${k}-ico" value="${item.icon}" placeholder="orders / 📦 / https://..." /></div>
+          </div>
+        </div>`;
+    }).join("");
     return `
       <form onsubmit="MobileApp.saveMobileStore(event)" style="background:#fff;border-radius:14px;padding:14px;border:1px solid var(--border);">
         <div class="form-grid">
@@ -996,6 +1037,8 @@ const MobileApp = {
             <select id="ms-open"><option value="1" ${s.is_open ? "selected" : ""}>مفتوح</option><option value="0" ${!s.is_open ? "selected" : ""}>مغلق</option></select>
           </div>
         </div>
+        <h4 style="margin:12px 0 8px;color:var(--primary-dark);">📱 أيقونات وأسماء الشريط السفلي</h4>
+        ${navEditorsHtml}
         <button class="btn btn-primary" style="width:100%;" type="submit">${AppCommon.t("save")}</button>
       </form>`;
   },
@@ -1030,6 +1073,18 @@ const MobileApp = {
         enable_phone_confirmation: document.getElementById("ms-dphone").checked ? 1 : 0,
         primary_color: document.getElementById("ms-color").value,
         is_open: Number(document.getElementById("ms-open").value),
+        mobile_nav_config: JSON.stringify(
+          Object.fromEntries(
+            AppCommon.MOBILE_NAV_KEYS.map((k) => [
+              k,
+              {
+                label_ar: document.getElementById(`ms-nav-${k}-ar`).value.trim(),
+                label_fr: document.getElementById(`ms-nav-${k}-fr`).value.trim(),
+                icon: document.getElementById(`ms-nav-${k}-ico`).value.trim(),
+              },
+            ])
+          )
+        ),
       },
     });
     AppCommon.toast("تم التحديث");

@@ -775,6 +775,65 @@ const AdminApp = {
     this._bgImagesDraft = [...bgImages];
     const bgSec = s.bg_slideshow_seconds || 6;
     const bgOpacity = s.bg_overlay_opacity !== undefined && s.bg_overlay_opacity !== null ? Number(s.bg_overlay_opacity) : 0.78;
+    const navCfg = AppCommon.getMobileNavConfig(s);
+    const navTitlesAr = {
+      orders: "الطلبات",
+      categories: "الأقسام",
+      home: "الرئيسية",
+      cart: "السلة",
+      account: "حسابي",
+    };
+    const presetIcons = [
+      ["orders", "📄 أيقونة الطلبات"],
+      ["home", "🏠 أيقونة الرئيسية"],
+      ["categories", "⊞ أيقونة الأقسام"],
+      ["cart", "🛒 أيقونة السلة"],
+      ["bag", "🛍️ أيقونة الحقيبة"],
+      ["account", "👤 أيقونة الحساب"],
+      ["star", "⭐ نجمة"],
+      ["heart", "❤️ قلب"],
+      ["📦", "📦 صندوق"],
+      ["🏠", "🏠 بيت"],
+      ["🗂️", "🗂️ أقسام"],
+      ["🛒", "🛒 سلة"],
+      ["👤", "👤 شخص"],
+    ];
+    const mobileNavRowsHtml = AppCommon.MOBILE_NAV_KEYS.map((k) => {
+      const cfg = navCfg[k];
+      const presets = presetIcons
+        .map(([val, lbl]) => `<option value="${val}" ${cfg.icon === val ? "selected" : ""}>${lbl}</option>`)
+        .join("");
+      return `
+        <div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:800;">
+              <span id="br-nav-prev-${k}" style="width:36px;height:36px;border-radius:10px;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:var(--primary-dark);">
+                ${AppCommon.renderMobileNavIcon(cfg.icon, k, 24)}
+              </span>
+              <span>زر ${navTitlesAr[k]}</span>
+            </div>
+            <button type="button" class="btn btn-sm" onclick="AdminApp.resetMobileNavItem('${k}')">↺ افتراضي</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group"><label>الاسم (عربي)</label><input id="br-nav-${k}-ar" value="${cfg.label_ar}" required /></div>
+            <div class="form-group"><label>Nom (FR)</label><input id="br-nav-${k}-fr" value="${cfg.label_fr}" required /></div>
+            <div class="form-group">
+              <label>اختيار أيقونة جاهزة</label>
+              <select onchange="if(this.value){document.getElementById('br-nav-${k}-ico').value=this.value;AdminApp.previewMobileNavIcon('${k}');}">
+                <option value="">-- مخصص / Custom --</option>
+                ${presets}
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label>الأيقونة (اسم الأيقونة أو Emoji أو رابط/رفع صورة)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <input id="br-nav-${k}-ico" style="flex:1;min-width:180px;" value="${cfg.icon}" oninput="AdminApp.previewMobileNavIcon('${k}')" />
+              <input type="file" accept="image/*" onchange="AdminApp.uploadNavIcon(this, '${k}')" />
+            </div>
+          </div>
+        </div>`;
+    }).join("");
 
     return `
       <div class="section-head" style="margin-top:0;">
@@ -924,6 +983,11 @@ const AdminApp = {
             <div class="form-group"><label>كتابة التذييل Footer (عربي)</label><input id="br-ftxar" value="${s.footer_text_ar || ""}" /></div>
             <div class="form-group"><label>Texte pied de page (FR)</label><input id="br-ftxfr" value="${s.footer_text_fr || ""}" /></div>
           </div>
+
+          <h4 style="margin:18px 0 10px;color:var(--primary-dark);">4. أيقونات وأسماء الشريط السفلي في تطبيق الهاتف (الطلبات، الأقسام، الرئيسية، السلة، حسابي)</h4>
+          <div style="padding:14px;border:1px solid var(--border);border-radius:14px;background:#f8fafc;margin-bottom:16px;">
+            ${mobileNavRowsHtml}
+          </div>
       <button class="btn btn-primary" type="submit">💾 ${AppCommon.t("save")}</button>
         </form>
       </div>
@@ -995,6 +1059,28 @@ const AdminApp = {
   async uploadBgSingle(input) {
     await this.uploadImage(input, "br-bgimg", "branding");
     this.updateBgPreview();
+  },
+
+  previewMobileNavIcon(key) {
+    const inp = document.getElementById(`br-nav-${key}-ico`);
+    const prev = document.getElementById(`br-nav-prev-${key}`);
+    if (inp && prev) {
+      prev.innerHTML = AppCommon.renderMobileNavIcon(inp.value, key, 24);
+    }
+  },
+
+  resetMobileNavItem(key) {
+    const def = AppCommon.DEFAULT_MOBILE_NAV[key];
+    if (!def) return;
+    document.getElementById(`br-nav-${key}-ar`).value = def.label_ar;
+    document.getElementById(`br-nav-${key}-fr`).value = def.label_fr;
+    document.getElementById(`br-nav-${key}-ico`).value = def.icon;
+    this.previewMobileNavIcon(key);
+  },
+
+  async uploadNavIcon(input, key) {
+    await this.uploadImage(input, `br-nav-${key}-ico`, "branding");
+    this.previewMobileNavIcon(key);
   },
 
   async uploadBgSlides(input) {
@@ -1076,6 +1162,18 @@ const AdminApp = {
       announcement_fr: document.getElementById("br-anfr").value,
       footer_text_ar: document.getElementById("br-ftxar").value,
       footer_text_fr: document.getElementById("br-ftxfr").value,
+      mobile_nav_config: JSON.stringify(
+        Object.fromEntries(
+          AppCommon.MOBILE_NAV_KEYS.map((k) => [
+            k,
+            {
+              label_ar: document.getElementById(`br-nav-${k}-ar`).value.trim(),
+              label_fr: document.getElementById(`br-nav-${k}-fr`).value.trim(),
+              icon: document.getElementById(`br-nav-${k}-ico`).value.trim(),
+            },
+          ])
+        )
+      ),
     };
     await AppCommon.api("/api/admin/store/settings", { method: "PUT", body });
     AppCommon.toast("تم حفظ الشعارات والكتابة والعناوين");
