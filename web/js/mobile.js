@@ -4,6 +4,7 @@ const MobileApp = {
   settings: null,
   banners: [],
   ads: [],
+  musicTracks: [],
   categories: [],
   products: [],
   selectedCat: null,
@@ -65,16 +66,18 @@ const MobileApp = {
   },
 
   async refresh() {
-    const [setRes, banRes, adsRes, catRes, dzRes] = await Promise.all([
+    const [setRes, banRes, adsRes, musicRes, catRes, dzRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/banners"),
       AppCommon.api("/api/ads"),
+      AppCommon.api("/api/music"),
       AppCommon.api("/api/categories"),
       AppCommon.api("/api/delivery/zones"),
     ]);
     this.settings = setRes.settings;
     this.banners = banRes.banners;
     this.ads = adsRes.ads || [];
+    this.musicTracks = musicRes.tracks || [];
     this.categories = catRes.categories;
     this.deliveryZones = dzRes.zones || [];
     if (!this.selectedImadaId && this.deliveryZones.length) {
@@ -91,6 +94,7 @@ const MobileApp = {
     this.updateHeader();
     this.render();
     this.startPopupAds();
+    AppCommon.initBgMusic({ tracks: this.musicTracks, settings: this.settings, mode: "mobile" });
   },
 
   startPopupAds() {
@@ -209,6 +213,7 @@ const MobileApp = {
     AppCommon.setLang(AppCommon.getLang() === "ar" ? "fr" : "ar");
     this.updateHeader();
     this.render();
+    AppCommon.renderMusicControls();
   },
 
   updateHeader() {
@@ -1057,6 +1062,7 @@ const MobileApp = {
           <label><input id="ms-dgps" type="checkbox" ${s.enable_gps_location ? "checked" : ""} /> تفعيل GPS</label>
           <label><input id="ms-ddist" type="checkbox" ${s.enable_distance_pricing ? "checked" : ""} /> تسعير المسافة</label>
           <label><input id="ms-dphone" type="checkbox" ${s.enable_phone_confirmation ? "checked" : ""} /> تأكيد هاتفي</label>
+          <label><input id="ms-bgmusic" type="checkbox" ${Number(s.bg_music_enabled ?? 1) === 1 ? "checked" : ""} /> 🎵 موسيقى الخلفية</label>
         </div>
         <div class="form-grid">
           <div class="form-group"><label>اللون الرئيسي</label><input id="ms-color" type="color" value="${s.primary_color || "#16a34a"}" /></div>
@@ -1098,6 +1104,7 @@ const MobileApp = {
         enable_gps_location: document.getElementById("ms-dgps").checked ? 1 : 0,
         enable_distance_pricing: document.getElementById("ms-ddist").checked ? 1 : 0,
         enable_phone_confirmation: document.getElementById("ms-dphone").checked ? 1 : 0,
+        bg_music_enabled: document.getElementById("ms-bgmusic").checked ? 1 : 0,
         primary_color: document.getElementById("ms-color").value,
         is_open: Number(document.getElementById("ms-open").value),
         mobile_nav_config: JSON.stringify(

@@ -2,6 +2,7 @@ const StoreApp = {
   settings: null,
   banners: [],
   ads: [],
+  musicTracks: [],
   categories: [],
   products: [],
   popularProducts: [],
@@ -133,10 +134,11 @@ const StoreApp = {
   },
 
   async refreshAll() {
-    const [settingsRes, bannersRes, adsRes, catRes, popRes, zonesRes] = await Promise.all([
+    const [settingsRes, bannersRes, adsRes, musicRes, catRes, popRes, zonesRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/banners"),
       AppCommon.api("/api/ads"),
+      AppCommon.api("/api/music"),
       AppCommon.api("/api/categories"),
       AppCommon.api("/api/products?featured=true&orderby=popularity&page=1&per_page=4"),
       AppCommon.api("/api/delivery/zones"),
@@ -144,6 +146,7 @@ const StoreApp = {
     this.settings = settingsRes.settings;
     this.banners = bannersRes.banners;
     this.ads = adsRes.ads || [];
+    this.musicTracks = musicRes.tracks || [];
     this.categories = catRes.categories;
     this.popularProducts = popRes.products.slice(0, 4);
     this.deliveryZones = zonesRes.zones || [];
@@ -157,6 +160,7 @@ const StoreApp = {
     this.renderNavigationAndSidebar();
     this.renderCart();
     this.startPopupAds();
+    AppCommon.initBgMusic({ tracks: this.musicTracks, settings: this.settings, mode: "web" });
   },
 
   startPopupAds() {
@@ -274,6 +278,7 @@ const StoreApp = {
     this.renderProducts();
     this.renderCart();
     this.updateResultsSummary();
+    AppCommon.renderMusicControls();
   },
 
   renderHeaderAndSettings() {
