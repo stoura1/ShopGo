@@ -34,6 +34,7 @@ def init_db():
     os.makedirs(os.path.join(UPLOADS_DIR, "banners"), exist_ok=True)
     os.makedirs(os.path.join(UPLOADS_DIR, "branding"), exist_ok=True)
     os.makedirs(os.path.join(UPLOADS_DIR, "ads"), exist_ok=True)
+    os.makedirs(os.path.join(UPLOADS_DIR, "music"), exist_ok=True)
 
     with get_connection() as conn:
         conn.executescript(
@@ -107,6 +108,8 @@ def init_db():
                 popup_ads_interval_seconds INTEGER NOT NULL DEFAULT 30,
                 popup_ads_max_width INTEGER NOT NULL DEFAULT 860,
                 popup_ads_image_height INTEGER NOT NULL DEFAULT 440,
+                bg_music_enabled INTEGER NOT NULL DEFAULT 1,
+                bg_music_volume REAL NOT NULL DEFAULT 0.35,
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -152,6 +155,17 @@ def init_db():
                 is_active INTEGER NOT NULL DEFAULT 1,
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 views_count INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+            );
+
+            CREATE TABLE IF NOT EXISTS music_tracks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title_ar TEXT NOT NULL,
+                title_fr TEXT NOT NULL,
+                audio_url TEXT NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
@@ -270,6 +284,8 @@ def init_db():
             ("popup_ads_interval_seconds", "INTEGER NOT NULL DEFAULT 30"),
             ("popup_ads_max_width", "INTEGER NOT NULL DEFAULT 860"),
             ("popup_ads_image_height", "INTEGER NOT NULL DEFAULT 440"),
+            ("bg_music_enabled", "INTEGER NOT NULL DEFAULT 1"),
+            ("bg_music_volume", "REAL NOT NULL DEFAULT 0.35"),
         ]
         for col_name, col_def in new_cols:
             if col_name not in existing_cols:
@@ -458,6 +474,20 @@ def init_db():
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 banners,
+            )
+
+        # Seed initial background music track if empty
+        if conn.execute("SELECT COUNT(*) FROM music_tracks").fetchone()[0] == 0:
+            conn.execute(
+                """
+                INSERT INTO music_tracks (title_ar, title_fr, audio_url, is_active, sort_order)
+                VALUES (?, ?, ?, 1, 1)
+                """,
+                (
+                    "نبض المكان — موسيقى المتجر",
+                    "Nabd Al Makan — Ambiance ShopGo",
+                    "/uploads/music/nabd-almakan.mp3",
+                ),
             )
 
         # Seed products

@@ -86,6 +86,8 @@ class StoreSettingsUpdate(BaseModel):
     popup_ads_interval_seconds: Optional[int] = Field(default=None, ge=3, le=600)
     popup_ads_max_width: Optional[int] = Field(default=None, ge=360, le=1400)
     popup_ads_image_height: Optional[int] = Field(default=None, ge=160, le=800)
+    bg_music_enabled: Optional[int] = Field(default=None, ge=0, le=1)
+    bg_music_volume: Optional[float] = Field(default=None, ge=0.0, le=1.0)
 
 
 class DeliveryZoneUpdate(BaseModel):
@@ -131,6 +133,14 @@ class PopupAdPayload(BaseModel):
     cta_label_fr: str = ""
     link_category_id: Optional[int] = None
     is_active: int = 1
+    sort_order: int = 0
+
+
+class MusicTrackPayload(BaseModel):
+    title_ar: str = Field(..., min_length=1)
+    title_fr: str = Field(..., min_length=1)
+    audio_url: str = Field(..., min_length=1)
+    is_active: int = Field(default=1, ge=0, le=1)
     sort_order: int = 0
 
 

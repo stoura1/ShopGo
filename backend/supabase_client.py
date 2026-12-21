@@ -134,18 +134,23 @@ def sb_rpc(fn_name: str, args: Optional[Dict[str, Any]] = None) -> Any:
     return _handle_response(res)
 
 
-def sb_upload_bytes(object_path: str, data: bytes, content_type: str) -> str:
+def sb_upload_bytes(
+    object_path: str,
+    data: bytes,
+    content_type: str,
+    bucket: Optional[str] = None,
+) -> str:
     """Upload raw bytes to Supabase Storage public bucket and return the public URL."""
-    bucket = _bucket_name()
+    target_bucket = bucket or _bucket_name()
     clean_path = object_path.lstrip("/")
-    url = f"{_base_url()}/storage/v1/object/{bucket}/{clean_path}"
+    url = f"{_base_url()}/storage/v1/object/{target_bucket}/{clean_path}"
     headers = _headers({
         "Content-Type": content_type,
         "x-upsert": "true",
     })
-    res = requests.post(url, headers=headers, data=data, timeout=30)
+    res = requests.post(url, headers=headers, data=data, timeout=60)
     _handle_response(res)
-    return f"{_base_url()}/storage/v1/object/public/{bucket}/{clean_path}"
+    return f"{_base_url()}/storage/v1/object/public/{target_bucket}/{clean_path}"
 
 
 def sb_auth_create_user(
@@ -253,6 +258,7 @@ SETTINGS_BOOL_FIELDS = (
     "enable_distance_pricing",
     "enable_phone_confirmation",
     "popup_ads_enabled",
+    "bg_music_enabled",
 )
 PRODUCT_BOOL_FIELDS = ("is_featured", "is_active")
 ORDER_BOOL_FIELDS = ("phone_confirmed",)

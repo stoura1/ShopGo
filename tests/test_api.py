@@ -290,6 +290,8 @@ class FreshMarketE2ETest(unittest.TestCase):
                 "popup_ads_interval_seconds": 15,
                 "popup_ads_max_width": 960,
                 "popup_ads_image_height": 500,
+                "bg_music_enabled": 1,
+                "bg_music_volume": 0.45,
             },
         )
         self.assertEqual(r_set.status_code, 200)
@@ -304,6 +306,8 @@ class FreshMarketE2ETest(unittest.TestCase):
         self.assertEqual(sdata["popup_ads_interval_seconds"], 15)
         self.assertEqual(sdata["popup_ads_max_width"], 960)
         self.assertEqual(sdata["popup_ads_image_height"], 500)
+        self.assertEqual(sdata["bg_music_enabled"], 1)
+        self.assertEqual(sdata["bg_music_volume"], 0.45)
         self.assertEqual(sdata["hero_title_ar"], "أهلاً بكم في متجرنا")
         self.assertEqual(sdata["all_products_title_ar"], "منتجاتنا الطازجة")
         self.assertEqual(sdata["add_to_cart_label_ar"], "اشترِ الآن")
@@ -379,6 +383,57 @@ class FreshMarketE2ETest(unittest.TestCase):
         self.assertEqual(r_ad_upd.json()["ad"]["views_count"], 2)
         r_ad_del = requests.delete(f"{BASE_URL}/api/admin/ads/{ad_id}", headers=headers)
         self.assertEqual(r_ad_del.status_code, 200)
+
+        # Background music upload, CRUD & playlist listing
+        r_mu_up = requests.post(
+            f"{BASE_URL}/api/admin/upload-audio",
+            headers={**headers, "X-Filename": "sample_song.mp3"},
+            data=b"ID3\x03\x00\x00\x00\x00\x00\x00TESTAUDIO",
+        )
+        self.assertEqual(r_mu_up.status_code, 200)
+        mu_url = r_mu_up.json()["url"]
+        self.assertTrue(mu_url.startswith("/uploads/music/"))
+
+        r_mu_add = requests.post(
+            f"{BASE_URL}/api/admin/music",
+            headers=headers,
+            json={
+                "title_ar": "أغنية تجريبية",
+                "title_fr": "Piste Test",
+                "audio_url": mu_url,
+                "is_active": 1,
+                "sort_order": 2,
+            },
+        )
+        self.assertEqual(r_mu_add.status_code, 200)
+        mu_id = r_mu_add.json()["track"]["id"]
+
+        r_mu_list = requests.get(f"{BASE_URL}/api/music")
+        self.assertEqual(r_mu_list.status_code, 200)
+        self.assertTrue(any(t["id"] == mu_id for t in r_mu_list.json()["tracks"]))
+
+        r_mu_upd = requests.put(
+            f"{BASE_URL}/api/admin/music/{mu_id}",
+            headers=headers,
+            json={
+                "title_ar": "أغنية محدثة",
+                "title_fr": "Piste MAJ",
+                "audio_url": mu_url,
+                "is_active": 0,
+                "sort_order": 3,
+            },
+        )
+        self.assertEqual(r_mu_upd.status_code, 200)
+        self.assertEqual(r_mu_upd.json()["track"]["is_active"], 0)
+
+        r_mu_active = requests.get(f"{BASE_URL}/api/music")
+        self.assertFalse(any(t["id"] == mu_id for t in r_mu_active.json()["tracks"]))
+
+        r_mu_del = requests.delete(f"{BASE_URL}/api/admin/music/{mu_id}", headers=headers)
+        self.assertEqual(r_mu_del.status_code, 200)
+        mu_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), mu_url.lstrip("/"))
+        if os.path.exists(mu_file):
+            os.remove(mu_file)
 
         # Delete created test product & clean uploaded file
         r_del = requests.delete(f"{BASE_URL}/api/admin/products/{pid}", headers=headers)
