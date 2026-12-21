@@ -1,18 +1,22 @@
 import io
 import math
+import os
 import socket
+import uuid
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query
+from urllib.parse import unquote
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 import qrcode
 
 from ..auth import require_admin
-from ..database import get_connection
+from ..database import UPLOADS_DIR, get_connection
 from ..schemas import (
     BannerPayload,
     DeliveryQuoteRequest,
     DeliveryZoneUpdate,
+    MusicTrackPayload,
     PopupAdPayload,
     StoreSettingsUpdate,
 )
@@ -26,7 +30,17 @@ from ..supabase_client import (
     sb_patch,
     sb_rpc,
     sb_select,
+    sb_upload_bytes,
 )
+
+_AUDIO_MIME_BY_EXT = {
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".ogg": "audio/ogg",
+    ".m4a": "audio/mp4",
+    ".aac": "audio/aac",
+    ".webm": "audio/webm",
+}
 
 router = APIRouter(prefix="/api", tags=["store"])
 
@@ -424,6 +438,136 @@ def delete_popup_ad(ad_id: int, _admin: dict = Depends(require_admin)):
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Popup ad not found")
     return {"deleted": True, "id": ad_id}
+
+
+@router.get("/music")
+def list_music_tracks(include_inactive: bool = False):
+    if is_supabase_enabled():
+        params = {"order": "sort_order.asc,id.asc"}
+        if not include_inactive:
+            params["is_active"] = "eq.true"
+        rows = sb_select("music_tracks", params) or []
+        return {"tracks": [normalize_bool_fields(r, SIMPLE_ACTIVE_FIELDS) for r in rows]}
+
+    with get_connection() as conn:
+        if include_inactive:
+            rows = conn.execute("SELECT * FROM music_tracks ORDER BY sort_order ASC, id ASC").fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM music_tracks WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+            ).fetchall()
+    return {"tracks": [dict(r) for r in rows]}
+
+
+@router.post("/admin/music")
+def create_music_track(payload: MusicTrackPayload, _admin: dict = Depends(require_admin)):
+    if is_supabase_enabled():
+        data = payload.model_dump()
+        data["is_active"] = bool(data["is_active"])
+        row = sb_insert("music_tracks", data)
+        return {"track": normalize_bool_fields(row, SIMPLE_ACTIVE_FIELDS)}
+
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO music_tracks (title_ar, title_fr, audio_url, is_active, sort_order)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                payload.title_ar.strip(),
+                payload.title_fr.strip(),
+                payload.audio_url.strip(),
+                payload.is_active,
+                payload.sort_order,
+            ),
+        )
+        row = conn.execute("SELECT * FROM music_tracks WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return {"track": dict(row)}
+
+
+@router.put("/admin/music/{track_id}")
+def update_music_track(
+    track_id: int, payload: MusicTrackPayload, _admin: dict = Depends(require_admin)
+):
+    if is_supabase_enabled():
+        data = payload.model_dump()
+        data["is_active"] = bool(data["is_active"])
+        data["updated_at"] = datetime.now(timezone.utc).isoformat()
+        row = sb_patch("music_tracks", {"id": f"eq.{track_id}"}, data)
+        if not row:
+            raise HTTPException(status_code=404, detail="Music track not found")
+        return {"track": normalize_bool_fields(row, SIMPLE_ACTIVE_FIELDS)}
+
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM music_tracks WHERE id = ?", (track_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Music track not found")
+        conn.execute(
+            """
+            UPDATE music_tracks SET
+                title_ar = ?, title_fr = ?, audio_url = ?, is_active = ?, sort_order = ?,
+                updated_at = datetime('now')
+            WHERE id = ?
+            """,
+            (
+                payload.title_ar.strip(),
+                payload.title_fr.strip(),
+                payload.audio_url.strip(),
+                payload.is_active,
+                payload.sort_order,
+                track_id,
+            ),
+        )
+        row = conn.execute("SELECT * FROM music_tracks WHERE id = ?", (track_id,)).fetchone()
+    return {"track": dict(row)}
+
+
+@router.delete("/admin/music/{track_id}")
+def delete_music_track(track_id: int, _admin: dict = Depends(require_admin)):
+    if is_supabase_enabled():
+        deleted = sb_delete("music_tracks", {"id": f"eq.{track_id}"})
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Music track not found")
+        return {"deleted": True, "id": track_id}
+
+    with get_connection() as conn:
+        cur = conn.execute("DELETE FROM music_tracks WHERE id = ?", (track_id,))
+        if cur.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Music track not found")
+    return {"deleted": True, "id": track_id}
+
+
+@router.post("/admin/upload-audio")
+async def upload_audio_track(request: Request, _admin: dict = Depends(require_admin)):
+    raw = await request.body()
+    if not raw:
+        raise HTTPException(status_code=400, detail="Empty audio payload")
+    if len(raw) > 150 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Audio file exceeds 150 MB limit")
+
+    raw_name = unquote(request.headers.get("x-filename") or request.query_params.get("filename") or "track.mp3")
+    ext = os.path.splitext(raw_name)[1].lower()
+    if ext not in _AUDIO_MIME_BY_EXT:
+        raise HTTPException(status_code=400, detail="Unsupported audio format (allowed: mp3, wav, ogg, m4a, aac, webm)")
+
+    filename = f"{uuid.uuid4().hex[:12]}{ext}"
+    if is_supabase_enabled() and len(raw) <= 50 * 1024 * 1024:
+        try:
+            public_url = sb_upload_bytes(f"tracks/{filename}", raw, _AUDIO_MIME_BY_EXT[ext], bucket="audio")
+            return {"url": public_url}
+        except HTTPException:
+            pass
+
+    target_dir = os.path.join(UPLOADS_DIR, "music")
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        target_path = os.path.join(target_dir, filename)
+        with open(target_path, "wb") as f:
+            f.write(raw)
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=f"Cannot save audio file (>50 MB cloud limit): {exc}")
+
+    return {"url": f"/uploads/music/{filename}"}
 
 
 def _get_lan_ip() -> str:
