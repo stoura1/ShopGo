@@ -505,47 +505,63 @@ const AppCommon = {
   renderPopupAd(ad, settings, skipHandler, actionHandler = "") {
     if (!ad) return "";
     const isAr = this.getLang() === "ar";
-    const badge = this.pick(ad, "badge");
+    const rawBadge = (this.pick(ad, "badge") || "").trim();
+    const badge = rawBadge === "إعلان مميز" ? "" : rawBadge;
     const title = this.pick(ad, "title");
     const subtitle = this.pick(ad, "subtitle");
     const ctaLabel = this.pick(ad, "cta_label") || this.t("viewAdOffer");
     const hasAction = Boolean(ad.link_category_id && actionHandler);
+    const imgHeight = Math.max(160, Math.min(800, Number(settings?.popup_ads_image_height || 440)));
     return `
-      <div style="text-align:center;padding:6px 4px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="display:inline-block;background:var(--primary-soft);color:var(--primary-dark);padding:5px 14px;border-radius:999px;font-weight:800;font-size:0.86rem;">
-            ${badge || (isAr ? "📢 عرض خاص" : "📢 Offre spéciale")}
-          </span>
-          <button type="button" class="btn btn-sm" onclick="${skipHandler}" style="border-radius:999px;padding:4px 12px;font-weight:800;">
+      <div style="text-align:center;padding:4px 2px;">
+        <div style="display:flex;justify-content:${badge ? "space-between" : "flex-end"};align-items:center;margin-bottom:10px;gap:8px;">
+          ${
+            badge
+              ? `<span style="display:inline-block;background:var(--primary-soft);color:var(--primary-dark);padding:6px 16px;border-radius:999px;font-weight:800;font-size:0.95rem;">
+                   ${badge}
+                 </span>`
+              : ""
+          }
+          <button type="button" class="btn btn-sm" onclick="${skipHandler}" style="border-radius:999px;padding:6px 16px;font-weight:800;font-size:0.92rem;">
             ${this.t("skipAd")} ✕
           </button>
         </div>
         ${
           ad.image_url
-            ? `<div style="margin:8px 0 12px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#f8fafc;">
-                 <img src="${ad.image_url}" alt="${title}" style="width:100%;max-height:240px;object-fit:cover;display:block;" />
+            ? `<div style="margin:6px 0 14px;border-radius:16px;overflow:hidden;border:1px solid var(--border);background:#f8fafc;">
+                 <img src="${ad.image_url}" alt="${title}" style="width:100%;max-height:${imgHeight}px;object-fit:contain;display:block;margin:0 auto;" />
                </div>`
-            : `<div style="font-size:3rem;line-height:1.1;margin:10px 0;">📢</div>`
+            : `<div style="font-size:4rem;line-height:1.1;margin:14px 0;">📢</div>`
         }
-        <h3 style="margin:6px 0 6px;font-size:1.22rem;color:#0f172a;">${title}</h3>
+        <h3 style="margin:8px 0 8px;font-size:1.45rem;font-weight:900;color:#0f172a;">${title}</h3>
         ${
           subtitle
-            ? `<div class="receipt-box" style="text-align:${isAr ? "right" : "left"};font-size:0.92rem;color:#334155;line-height:1.65;">
+            ? `<div class="receipt-box" style="text-align:${isAr ? "right" : "left"};font-size:1.02rem;color:#334155;line-height:1.7;padding:12px 14px;">
                  ${subtitle}
                </div>`
             : ""
         }
-        <div style="display:flex;gap:8px;margin-top:12px;">
+        <div style="display:flex;gap:10px;margin-top:14px;">
           ${
             hasAction
-              ? `<button type="button" class="btn btn-primary" style="flex:1;" onclick="${actionHandler}">${ctaLabel}</button>`
+              ? `<button type="button" class="btn btn-primary" style="flex:1;padding:12px 18px;font-size:1.02rem;" onclick="${actionHandler}">${ctaLabel}</button>`
               : ""
           }
-          <button type="button" class="btn ${hasAction ? "" : "btn-primary"}" style="${hasAction ? "" : "width:100%;"}" onclick="${skipHandler}">
+          <button type="button" class="btn ${hasAction ? "" : "btn-primary"}" style="${hasAction ? "padding:12px 20px;font-size:1.02rem;" : "width:100%;padding:12px 18px;font-size:1.02rem;"}" onclick="${skipHandler}">
             ${this.t("skipAd")}
           </button>
         </div>
       </div>`;
+  },
+  applyModalCardMode(cardEl, opts = {}) {
+    if (!cardEl) return;
+    if (opts && opts.isAd) {
+      cardEl.classList.add("ad-modal-card");
+      cardEl.style.setProperty("--ad-modal-width", `${Math.max(360, Math.min(1400, Number(opts.width || 860)))}px`);
+    } else {
+      cardEl.classList.remove("ad-modal-card");
+      cardEl.style.removeProperty("--ad-modal-width");
+    }
   },
   stopPopupAdScheduler() {
     if (window.__shopgoAdTimer) {
@@ -559,6 +575,7 @@ const AppCommon = {
     const enabled = Number(settings?.popup_ads_enabled ?? 1) === 1;
     if (!enabled || !list.length) return;
     const intervalMs = Math.max(3, Number(settings?.popup_ads_interval_seconds || 30)) * 1000;
+    const modalWidth = Math.max(360, Math.min(1400, Number(settings?.popup_ads_max_width || 860)));
     window.__shopgoAdList = list;
     if (typeof window.__shopgoAdIndex !== "number") window.__shopgoAdIndex = 0;
 
@@ -570,7 +587,7 @@ const AppCommon = {
       window.__shopgoAdIndex = (window.__shopgoAdIndex + 1) % curList.length;
       const skipCode = `${appVar}.closeModal()`;
       const actionCode = ad.link_category_id ? `${appVar}.jumpFromAd(${ad.link_category_id})` : "";
-      openModal(this.renderPopupAd(ad, settings, skipCode, actionCode));
+      openModal(this.renderPopupAd(ad, settings, skipCode, actionCode), { isAd: true, width: modalWidth });
       fetch(`/api/ads/${ad.id}/view`, { method: "POST" }).catch(() => {});
     };
 

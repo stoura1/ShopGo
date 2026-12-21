@@ -288,6 +288,8 @@ class FreshMarketE2ETest(unittest.TestCase):
                 "bg_overlay_opacity": 0.75,
                 "popup_ads_enabled": 1,
                 "popup_ads_interval_seconds": 15,
+                "popup_ads_max_width": 960,
+                "popup_ads_image_height": 500,
             },
         )
         self.assertEqual(r_set.status_code, 200)
@@ -300,6 +302,8 @@ class FreshMarketE2ETest(unittest.TestCase):
         self.assertEqual(sdata["bg_overlay_opacity"], 0.75)
         self.assertEqual(sdata["popup_ads_enabled"], 1)
         self.assertEqual(sdata["popup_ads_interval_seconds"], 15)
+        self.assertEqual(sdata["popup_ads_max_width"], 960)
+        self.assertEqual(sdata["popup_ads_image_height"], 500)
         self.assertEqual(sdata["hero_title_ar"], "أهلاً بكم في متجرنا")
         self.assertEqual(sdata["all_products_title_ar"], "منتجاتنا الطازجة")
         self.assertEqual(sdata["add_to_cart_label_ar"], "اشترِ الآن")

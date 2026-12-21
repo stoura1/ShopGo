@@ -414,6 +414,12 @@ button, input, select, textarea { font-family: inherit; }
   padding: 22px;
   box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
 }
+.modal-card.ad-modal-card {
+  width: min(var(--ad-modal-width, 860px), 96vw);
+  max-height: 95vh;
+  padding: 18px 20px;
+  border-radius: 22px;
+}
 
 .form-grid {
   display: grid;
