@@ -371,6 +371,57 @@ const AppCommon = {
     }
     return this.t(fallbackKey);
   },
+  MOBILE_NAV_KEYS: ["orders", "categories", "home", "cart", "account"],
+  DEFAULT_MOBILE_NAV: {
+    orders:     { label_ar: "الطلبات",  label_fr: "Commandes",  icon: "orders" },
+    categories: { label_ar: "الأقسام",  label_fr: "Catégories", icon: "categories" },
+    home:       { label_ar: "الرئيسية", label_fr: "Accueil",    icon: "home" },
+    cart:       { label_ar: "السلة",    label_fr: "Panier",     icon: "cart" },
+    account:    { label_ar: "حسابي",    label_fr: "Compte",     icon: "account" },
+  },
+  MOBILE_NAV_ICONS: {
+    orders: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`,
+    categories: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`,
+    home: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`,
+    cart: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>`,
+    bag: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>`,
+    account: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+    star: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
+    heart: (sz) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
+  },
+  getMobileNavConfig(settings) {
+    let parsed = {};
+    if (settings && settings.mobile_nav_config) {
+      if (typeof settings.mobile_nav_config === "object") parsed = settings.mobile_nav_config;
+      else {
+        try { parsed = JSON.parse(settings.mobile_nav_config); } catch {}
+      }
+    }
+    const out = {};
+    for (const k of this.MOBILE_NAV_KEYS) {
+      const def = this.DEFAULT_MOBILE_NAV[k];
+      const cur = (parsed && parsed[k]) || {};
+      out[k] = {
+        label_ar: (cur.label_ar || def.label_ar).trim() || def.label_ar,
+        label_fr: (cur.label_fr || def.label_fr).trim() || def.label_fr,
+        icon: (cur.icon || def.icon).trim() || def.icon,
+      };
+    }
+    return out;
+  },
+  renderMobileNavIcon(iconVal, fallbackKey, sizePx = 28) {
+    const val = (iconVal || fallbackKey || "").trim();
+    if (this.MOBILE_NAV_ICONS[val]) {
+      return this.MOBILE_NAV_ICONS[val](sizePx);
+    }
+    if (/^(https?:\/\/|\/|data:image\/)/i.test(val)) {
+      return `<img src="${val}" alt="" style="width:${sizePx}px;height:${sizePx}px;object-fit:contain;border-radius:6px;display:block;" />`;
+    }
+    if (val.startsWith("<svg")) {
+      return val;
+    }
+    return `<span class="mobile-nav-emoji" style="font-size:${Math.round(sizePx * 0.92)}px;line-height:1;">${val}</span>`;
+  },
   renderOrderItemsList(order, settings) {
     const items = (order && order.items) || [];
     if (!items.length) return "";

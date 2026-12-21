@@ -101,6 +101,7 @@ def init_db():
                 bg_images TEXT NOT NULL DEFAULT '[]',
                 bg_slideshow_seconds INTEGER NOT NULL DEFAULT 6,
                 bg_overlay_opacity REAL NOT NULL DEFAULT 0.78,
+                mobile_nav_config TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -240,6 +241,7 @@ def init_db():
             ("bg_images", "TEXT NOT NULL DEFAULT '[]'"),
             ("bg_slideshow_seconds", "INTEGER NOT NULL DEFAULT 6"),
             ("bg_overlay_opacity", "REAL NOT NULL DEFAULT 0.78"),
+            ("mobile_nav_config", "TEXT NOT NULL DEFAULT '{}'"),
         ]
         for col_name, col_def in new_cols:
             if col_name not in existing_cols:

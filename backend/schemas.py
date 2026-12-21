@@ -72,6 +72,7 @@ class StoreSettingsUpdate(BaseModel):
     bg_images: Optional[str] = None
     bg_slideshow_seconds: Optional[int] = Field(default=None, ge=2, le=60)
     bg_overlay_opacity: Optional[float] = Field(default=None, ge=0.0, le=0.95)
+    mobile_nav_config: Optional[str] = None
 
 
 class DeliveryZoneUpdate(BaseModel):
