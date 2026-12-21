@@ -1404,3 +1404,84 @@ html[dir="ltr"] .banner-slide-text { direction: ltr; text-align: left; }
   inset: 0;
   transition: background 0.3s ease;
 }
+
+/* Background Music Controls */
+.music-top-btn.active {
+  background: rgba(22, 163, 74, 0.25);
+  border-color: rgba(74, 222, 128, 0.65);
+  color: #bbf7d0;
+}
+.music-top-btn.muted {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+}
+.music-floating-dock,
+.mobile-music-dock {
+  position: fixed;
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+  border-radius: 999px;
+  padding: 6px 10px;
+  max-width: min(320px, calc(100vw - 24px));
+}
+.music-floating-dock {
+  bottom: 18px;
+  inset-inline-start: 18px;
+}
+.mobile-music-dock {
+  bottom: calc(4.9rem + env(safe-area-inset-bottom));
+  inset-inline-start: 10px;
+  padding: 5px 8px;
+  gap: 6px;
+  max-width: min(260px, calc(100vw - 20px));
+}
+.music-dock-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  cursor: pointer;
+}
+.music-dock-note {
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.music-dock-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-dock-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #0f172a;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.98rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: 0.15s;
+}
+.music-dock-btn.playing {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.music-dock-btn.muted {
+  background: #fee2e2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}

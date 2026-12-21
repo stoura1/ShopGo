@@ -80,6 +80,13 @@ const I18N = {
     skipAd: "تخطي",
     viewAdOffer: "تصفح العرض",
     adViews: "المشاهدات",
+    bgMusic: "موسيقى الخلفية",
+    musicPlay: "تشغيل الموسيقى",
+    musicPause: "إيقاف الموسيقى",
+    musicMute: "كتم الصوت",
+    musicUnmute: "إلغاء الكتم",
+    musicNext: "التالي",
+    musicTapToStart: "اضغط للتشغيل",
   },
   fr: {
     all: "Tout",
@@ -162,6 +169,13 @@ const I18N = {
     skipAd: "Passer",
     viewAdOffer: "Voir l'offre",
     adViews: "Vues",
+    bgMusic: "Musique de fond",
+    musicPlay: "Lire la musique",
+    musicPause: "Pause musique",
+    musicMute: "Couper le son",
+    musicUnmute: "Activer le son",
+    musicNext: "Suivant",
+    musicTapToStart: "Appuyer pour lire",
   },
 };
 
@@ -592,6 +606,194 @@ const AppCommon = {
     };
 
     window.__shopgoAdTimer = setInterval(showNext, intervalMs);
+  },
+  _ensureMusicState() {
+    if (!window.__shopgoMusic) {
+      const audio = new Audio();
+      audio.preload = "auto";
+      const savedIdx = Number(localStorage.getItem("fm_music_idx") || 0);
+      const st = {
+        audio,
+        tracks: [],
+        settings: {},
+        mode: "web",
+        index: Number.isFinite(savedIdx) && savedIdx >= 0 ? savedIdx : 0,
+        paused: localStorage.getItem("fm_music_paused") === "1",
+        muted: localStorage.getItem("fm_music_muted") === "1",
+        blocked: false,
+        gestureBound: false,
+      };
+      audio.addEventListener("ended", () => {
+        if (st.tracks.length > 1) {
+          this.nextMusicTrack();
+        }
+      });
+      audio.addEventListener("play", () => {
+        st.blocked = false;
+        this.renderMusicControls();
+      });
+      audio.addEventListener("pause", () => {
+        this.renderMusicControls();
+      });
+      window.__shopgoMusic = st;
+    }
+    return window.__shopgoMusic;
+  },
+  _resolveUrl(u) {
+    try {
+      return new URL(u, window.location.origin).href;
+    } catch {
+      return u || "";
+    }
+  },
+  _attemptMusicPlay(st) {
+    if (!st.tracks.length || st.paused) return;
+    const p = st.audio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        st.blocked = false;
+        this.renderMusicControls();
+      }).catch(() => {
+        st.blocked = true;
+        this.renderMusicControls();
+        if (!st.gestureBound) {
+          st.gestureBound = true;
+          const resumeOnGesture = () => {
+            st.gestureBound = false;
+            document.removeEventListener("pointerdown", resumeOnGesture, true);
+            document.removeEventListener("keydown", resumeOnGesture, true);
+            if (!st.paused && Number(st.settings?.bg_music_enabled ?? 1) === 1 && st.tracks.length) {
+              st.audio.play().catch(() => {});
+            }
+          };
+          document.addEventListener("pointerdown", resumeOnGesture, { capture: true, once: true, passive: true });
+          document.addEventListener("keydown", resumeOnGesture, { capture: true, once: true, passive: true });
+        }
+      });
+    }
+  },
+  initBgMusic({ tracks, settings, mode = "web" }) {
+    const st = this._ensureMusicState();
+    const active = Array.isArray(tracks) ? tracks.filter((t) => Number(t.is_active ?? 1) === 1 && t.audio_url) : [];
+    const enabled = Number(settings?.bg_music_enabled ?? 1) === 1;
+    st.tracks = active;
+    st.settings = settings || {};
+    st.mode = mode;
+
+    if (!enabled || !active.length) {
+      st.audio.pause();
+      st.audio.removeAttribute("src");
+      this.renderMusicControls();
+      return;
+    }
+
+    if (st.index >= active.length) st.index = 0;
+    const track = active[st.index];
+    const targetHref = this._resolveUrl(track.audio_url);
+    const vol = Math.max(0, Math.min(1, Number(settings?.bg_music_volume ?? 0.35)));
+    st.audio.volume = vol;
+    st.audio.muted = st.muted;
+    st.audio.loop = active.length === 1;
+
+    if (st.audio.src !== targetHref) {
+      st.audio.src = targetHref;
+      st.audio.load();
+    }
+
+    this.renderMusicControls();
+    if (!st.paused) {
+      this._attemptMusicPlay(st);
+    }
+  },
+  toggleMusicPlay() {
+    const st = this._ensureMusicState();
+    if (!st.tracks.length) return;
+    if (st.paused || st.audio.paused) {
+      st.paused = false;
+      localStorage.setItem("fm_music_paused", "0");
+      if (!st.audio.src) {
+        st.audio.src = this._resolveUrl(st.tracks[st.index % st.tracks.length].audio_url);
+      }
+      st.audio.play().catch(() => {});
+    } else {
+      st.paused = true;
+      localStorage.setItem("fm_music_paused", "1");
+      st.audio.pause();
+    }
+    this.renderMusicControls();
+  },
+  toggleMusicMute() {
+    const st = this._ensureMusicState();
+    st.muted = !st.muted;
+    localStorage.setItem("fm_music_muted", st.muted ? "1" : "0");
+    st.audio.muted = st.muted;
+    this.renderMusicControls();
+  },
+  nextMusicTrack() {
+    const st = this._ensureMusicState();
+    if (!st.tracks.length) return;
+    st.index = (st.index + 1) % st.tracks.length;
+    localStorage.setItem("fm_music_idx", String(st.index));
+    const track = st.tracks[st.index];
+    st.audio.src = this._resolveUrl(track.audio_url);
+    st.audio.loop = st.tracks.length === 1;
+    st.audio.load();
+    if (!st.paused) {
+      this._attemptMusicPlay(st);
+    }
+    this.renderMusicControls();
+  },
+  renderMusicControls() {
+    const st = window.__shopgoMusic;
+    const enabled = Number(st?.settings?.bg_music_enabled ?? 1) === 1;
+    const hasTracks = Boolean(st && st.tracks && st.tracks.length && enabled);
+    const track = hasTracks ? st.tracks[st.index % st.tracks.length] : null;
+    const isPlaying = Boolean(hasTracks && !st.paused && !st.audio.paused);
+    const isMuted = Boolean(st && st.muted);
+    const title = track ? (this.pick(track, "title") || this.t("bgMusic")) : "";
+    const playText = isPlaying ? this.t("musicPause") : (st?.blocked && !st?.paused ? this.t("musicTapToStart") : this.t("musicPlay"));
+    const muteText = isMuted ? this.t("musicUnmute") : this.t("musicMute");
+
+    // Top bar quick controls (Web storefront)
+    const topPlay = document.getElementById("top-music-play-btn");
+    const topMute = document.getElementById("top-music-mute-btn");
+    if (topPlay) {
+      topPlay.style.display = hasTracks ? "inline-flex" : "none";
+      topPlay.innerHTML = `${isPlaying ? "⏸️" : "▶️"} <span>${playText}</span>`;
+      topPlay.classList.toggle("active", isPlaying);
+    }
+    if (topMute) {
+      topMute.style.display = hasTracks ? "inline-flex" : "none";
+      topMute.innerHTML = `${isMuted ? "🔇" : "🔊"} <span>${muteText}</span>`;
+      topMute.classList.toggle("muted", isMuted);
+    }
+
+    // Floating dock (Web + Mobile)
+    const dock = document.getElementById(st?.mode === "mobile" ? "m-music-dock" : "music-floating-dock");
+    if (dock) {
+      if (!hasTracks) {
+        dock.style.display = "none";
+        dock.innerHTML = "";
+        return;
+      }
+      dock.style.display = "flex";
+      const nextBtn = st.tracks.length > 1
+        ? `<button type="button" class="music-dock-btn" onclick="AppCommon.nextMusicTrack()" title="${this.t("musicNext")}">⏭️</button>`
+        : "";
+      dock.innerHTML = `
+        <button type="button" class="music-dock-btn ${isPlaying ? "playing" : ""}" onclick="AppCommon.toggleMusicPlay()" title="${playText}" aria-label="${playText}">
+          ${isPlaying ? "⏸️" : "▶️"}
+        </button>
+        <div class="music-dock-meta" onclick="AppCommon.toggleMusicPlay()" title="${title}">
+          <span class="music-dock-note">${isPlaying && !isMuted ? "🎵" : "🎶"}</span>
+          <span class="music-dock-title">${title}</span>
+        </div>
+        ${nextBtn}
+        <button type="button" class="music-dock-btn ${isMuted ? "muted" : ""}" onclick="AppCommon.toggleMusicMute()" title="${muteText}" aria-label="${muteText}">
+          ${isMuted ? "🔇" : "🔊"}
+        </button>
+      `;
+    }
   },
 };
 
