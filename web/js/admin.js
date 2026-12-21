@@ -6,6 +6,7 @@ const AdminApp = {
   products: [],
   categories: [],
   banners: [],
+  ads: [],
   customers: [],
   deliveryZones: [],
   orderStatusFilter: "all",
@@ -80,13 +81,14 @@ const AdminApp = {
   },
 
   async loadAll() {
-    const [setRes, anaRes, ordRes, prodRes, catRes, banRes, custRes, dzRes] = await Promise.all([
+    const [setRes, anaRes, ordRes, prodRes, catRes, banRes, adsRes, custRes, dzRes] = await Promise.all([
       AppCommon.api("/api/store/settings"),
       AppCommon.api("/api/admin/analytics"),
       AppCommon.api("/api/admin/orders"),
       AppCommon.api(`/api/products?include_inactive=true&page=${this.prodPage}&per_page=${this.prodPerPage}${this.prodSearch ? "&q=" + encodeURIComponent(this.prodSearch) : ""}`),
       AppCommon.api("/api/categories?include_inactive=true"),
       AppCommon.api("/api/banners?include_inactive=true"),
+      AppCommon.api("/api/ads?include_inactive=true"),
       AppCommon.api("/api/admin/customers"),
       AppCommon.api("/api/delivery/zones?include_inactive=true"),
     ]);
@@ -98,6 +100,7 @@ const AdminApp = {
     this.prodTotalPages = prodRes.total_pages ?? 1;
     this.categories = catRes.categories;
     this.banners = banRes.banners;
+    this.ads = adsRes.ads || [];
     this.customers = custRes.customers;
     this.deliveryZones = dzRes.zones;
     AppCommon.applyTheme(this.settings);
@@ -129,7 +132,7 @@ const AdminApp = {
       <div class="kpi-grid">
         <div class="kpi-card"><div class="kpi-label">${AppCommon.t("todayRevenue")}</div><div class="kpi-value" style="color:var(--primary-dark);">${AppCommon.formatPrice(k.today_revenue, this.settings)}</div></div>
         <div class="kpi-card"><div class="kpi-label">${AppCommon.t("totalRevenue")}</div><div class="kpi-value">${AppCommon.formatPrice(k.total_revenue, this.settings)}</div></div>
-        <div class="kpi-card"><div class="kpi-label">${AppCommon.t("pendingOrders")}</div><div class="kpi-value" style="color:var(--warning);">${k.pending_orders} / ${k.total_orders}</div></div>
+        <div class="kpi-card"><div class="kpi-label">${AppCommon.t("pendingOrders")}</div><div class="kpi-value" style="color:var(--warning);font-size:2.35rem;font-weight:900;line-height:1.1;">${k.pending_orders} / ${k.total_orders}</div></div>
         <div class="kpi-card"><div class="kpi-label">${AppCommon.t("totalCustomers")}</div><div class="kpi-value">${k.customer_count}</div></div>
         <div class="kpi-card"><div class="kpi-label">${AppCommon.t("lowStockAlerts")}</div><div class="kpi-value" style="color:var(--danger);">${k.low_stock_count}</div></div>
       </div>
@@ -194,7 +197,10 @@ const AdminApp = {
     const statuses = ["all", "new", "preparing", "delivering", "completed", "cancelled"];
     return `
       <div class="section-head" style="margin-top:0;">
-        <h2 style="margin:0;">📦 ${AppCommon.t("orders")} (${filtered.length})</h2>
+        <h2 style="margin:0;display:flex;align-items:center;gap:10px;">
+          <span>📦 ${AppCommon.t("orders")}</span>
+          <span style="display:inline-flex;align-items:center;justify-content:center;padding:4px 16px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark);font-size:1.55rem;font-weight:900;line-height:1.2;">${filtered.length}</span>
+        </h2>
         <a class="btn btn-sm btn-soft" href="/api/admin/orders/export">📥 ${AppCommon.t("exportCsv")}</a>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
@@ -214,7 +220,7 @@ const AdminApp = {
               .map(
                 (o) => `
               <tr>
-                <td><strong>${o.order_number}</strong><br/><small style="color:var(--muted);">${o.created_at}</small></td>
+                <td><strong style="font-size:1.15rem;font-weight:900;color:var(--primary-dark);">${o.order_number}</strong><br/><small style="color:var(--muted);">${o.created_at}</small></td>
                 <td><strong>${o.customer_name}</strong><br/><a href="tel:${o.customer_phone}" style="color:var(--primary-dark);font-weight:700;">📞 ${o.customer_phone}</a></td>
                 <td>
                   ${o.imada_name_ar ? `<span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;">📍 ${o.imada_name_ar}</span><br/>` : ""}
@@ -761,6 +767,242 @@ const AdminApp = {
     this.renderTab();
   },
 
+  viewAds() {
+    const s = this.settings || {};
+    const enabled = Number(s.popup_ads_enabled ?? 1) === 1;
+    const intervalSec = Number(s.popup_ads_interval_seconds || 30);
+    const totalViews = this.ads.reduce((acc, a) => acc + Number(a.views_count || 0), 0);
+    return `
+      <div class="section-head" style="margin-top:0;">
+        <h2 style="margin:0;">📢 ${AppCommon.t("popupAds")} (${this.ads.length})</h2>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span style="background:#eff6ff;color:#1d4ed8;padding:6px 14px;border-radius:999px;font-weight:800;font-size:0.9rem;">👁️ إجمالي المشاهدات: ${totalViews}</span>
+          <button class="btn btn-primary" onclick="AdminApp.openAdModal()">+ إعلان منبثق جديد</button>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="margin-bottom:16px;">
+        <h4 style="margin-top:0;">⏱️ توقيت وظهور النافذة الإشهارية المنبثقة</h4>
+        <form onsubmit="AdminApp.saveAdsTiming(event)" style="display:flex;flex-wrap:wrap;gap:14px;align-items:end;">
+          <label style="display:flex;align-items:center;gap:8px;font-weight:700;padding:8px 0;">
+            <input id="ads-enabled" type="checkbox" ${enabled ? "checked" : ""} />
+            تفعيل الإشهارات المنبثقة تلقائياً
+          </label>
+          <div class="form-group" style="margin:0;min-width:210px;">
+            <label>المدة بين كل ظهور وآخر (بالثواني)</label>
+            <input id="ads-interval" type="number" min="3" max="600" value="${intervalSec}" required />
+          </div>
+          <button class="btn btn-primary" type="submit">💾 حفظ التوقيت</button>
+        </form>
+      </div>
+
+      ${
+        this.ads.length
+          ? `<div class="data-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>الترتيب</th>
+                    <th>الصورة</th>
+                    <th>الإعلان</th>
+                    <th>الشارة / الرابط</th>
+                    <th>👁️ المشاهدات</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${this.ads
+                    .map(
+                      (ad, idx) => {
+                        const cat = this.categories.find((c) => c.id === ad.link_category_id);
+                        return `
+                    <tr>
+                      <td>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                          <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark);font-weight:900;">${idx + 1}</span>
+                          <div style="display:flex;flex-direction:column;gap:2px;">
+                            <button class="btn btn-sm" style="padding:2px 7px;" ${idx === 0 ? "disabled" : ""} onclick="AdminApp.moveAdOrder(${ad.id}, -1)" title="رفع للأعلى">⬆️</button>
+                            <button class="btn btn-sm" style="padding:2px 7px;" ${idx === this.ads.length - 1 ? "disabled" : ""} onclick="AdminApp.moveAdOrder(${ad.id}, 1)" title="إنزال للأسفل">⬇️</button>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        ${
+                          ad.image_url
+                            ? `<img src="${ad.image_url}" style="width:76px;height:56px;object-fit:cover;border-radius:10px;border:1px solid var(--border);" />`
+                            : `<div style="width:76px;height:56px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-radius:10px;font-size:1.5rem;">📢</div>`
+                        }
+                      </td>
+                      <td>
+                        <strong>${ad.title_ar}</strong><br/>
+                        <small style="color:var(--muted);">${ad.title_fr}</small>
+                        ${ad.subtitle_ar ? `<div style="font-size:0.78rem;color:#475569;margin-top:3px;">${ad.subtitle_ar}</div>` : ""}
+                      </td>
+                      <td>
+                        ${ad.badge_ar ? `<span style="background:var(--primary-soft);color:var(--primary-dark);padding:2px 8px;border-radius:999px;font-size:0.76rem;font-weight:800;">${ad.badge_ar}</span><br/>` : ""}
+                        ${cat ? `<small style="color:#0369a1;">🔗 ${cat.name_ar}</small>` : `<small style="color:var(--muted);">بدون رابط قسم</small>`}
+                      </td>
+                      <td>
+                        <span style="display:inline-block;background:#eff6ff;color:#1d4ed8;padding:4px 12px;border-radius:999px;font-size:1.15rem;font-weight:900;">
+                          👁️ ${ad.views_count || 0}
+                        </span>
+                      </td>
+                      <td>${ad.is_active ? "✅ نشط" : "⛔ مخفي"}</td>
+                      <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button class="btn btn-sm" onclick="AdminApp.previewAd(${ad.id})" title="معاينة">👁️</button>
+                          <button class="btn btn-sm" onclick="AdminApp.openAdModal(${ad.id})">✏️</button>
+                          <button class="btn btn-sm btn-danger" onclick="AdminApp.deleteAd(${ad.id})">🗑️</button>
+                        </div>
+                      </td>
+                    </tr>`;
+                      }
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : `<div class="kpi-card" style="text-align:center;padding:28px;color:var(--muted);">لا توجد إعلانات منبثقة بعد. أضف أول إعلان الآن!</div>`
+      }
+    `;
+  },
+
+  async saveAdsTiming(e) {
+    e.preventDefault();
+    const body = {
+      popup_ads_enabled: document.getElementById("ads-enabled").checked ? 1 : 0,
+      popup_ads_interval_seconds: Number(document.getElementById("ads-interval").value || 30),
+    };
+    await AppCommon.api("/api/admin/store/settings", { method: "PUT", body });
+    AppCommon.toast("تم حفظ توقيت الإشهارات");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  openAdModal(id = null) {
+    const ad = id ? this.ads.find((x) => x.id === id) : null;
+    const nextOrder = this.ads.length ? Math.max(...this.ads.map((x) => Number(x.sort_order || 0))) + 1 : 1;
+    this.openModal(`
+      <h3 style="margin-top:0;">${ad ? "✏️ تعديل الإعلان المنبثق" : "📢 إضافة إعلان منبثق"}</h3>
+      <form onsubmit="AdminApp.saveAd(event, ${ad ? ad.id : "null"})">
+        <div class="form-grid">
+          <div class="form-group"><label>العنوان (عربي)</label><input id="ad-tar" value="${ad ? ad.title_ar : ""}" required /></div>
+          <div class="form-group"><label>Titre (FR)</label><input id="ad-tfr" value="${ad ? ad.title_fr : ""}" required /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>الوصف / النص (عربي)</label><input id="ad-sar" value="${ad ? ad.subtitle_ar : ""}" /></div>
+          <div class="form-group"><label>Description (FR)</label><input id="ad-sfr" value="${ad ? ad.subtitle_fr : ""}" /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>الشارة العلوية (عربي)</label><input id="ad-bar" value="${ad ? ad.badge_ar : "إعلان مميز"}" /></div>
+          <div class="form-group"><label>Badge (FR)</label><input id="ad-bfr" value="${ad ? ad.badge_fr : "Promo"}" /></div>
+        </div>
+        <div class="form-group">
+          <label>صورة الإعلان</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="ad-img" style="flex:1;" value="${ad ? ad.image_url : ""}" placeholder="https://... أو ارفع صورة" />
+            <input type="file" accept="image/*" onchange="AdminApp.uploadImage(this, 'ad-img', 'ads')" />
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>الانتقال لقسم (اختياري)</label>
+            <select id="ad-cat">
+              <option value="">-- بدون رابط قسم --</option>
+              ${this.categories
+                .map(
+                  (c) => `<option value="${c.id}" ${ad && ad.link_category_id === c.id ? "selected" : ""}>${c.icon || ""} ${c.name_ar}</option>`
+                )
+                .join("")}
+            </select>
+          </div>
+          <div class="form-group"><label>الترتيب في القائمة</label><input id="ad-ord" type="number" value="${ad ? ad.sort_order : nextOrder}" required /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>نص زر العرض (عربي)</label><input id="ad-ctar" value="${ad ? ad.cta_label_ar : "تصفح العرض"}" /></div>
+          <div class="form-group"><label>Bouton d'action (FR)</label><input id="ad-ctfr" value="${ad ? ad.cta_label_fr : "Voir l'offre"}" /></div>
+        </div>
+        <label style="display:block;margin-bottom:12px;"><input id="ad-act" type="checkbox" ${!ad || ad.is_active ? "checked" : ""} /> نشط ويظهر للعملاء</label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" type="submit">${AppCommon.t("save")}</button>
+          <button class="btn" type="button" onclick="AdminApp.closeModal()">${AppCommon.t("cancel")}</button>
+        </div>
+      </form>
+    `);
+  },
+
+  async saveAd(e, id) {
+    e.preventDefault();
+    const catVal = document.getElementById("ad-cat").value;
+    const body = {
+      title_ar: document.getElementById("ad-tar").value.trim(),
+      title_fr: document.getElementById("ad-tfr").value.trim(),
+      subtitle_ar: document.getElementById("ad-sar").value.trim(),
+      subtitle_fr: document.getElementById("ad-sfr").value.trim(),
+      badge_ar: document.getElementById("ad-bar").value.trim(),
+      badge_fr: document.getElementById("ad-bfr").value.trim(),
+      image_url: document.getElementById("ad-img").value.trim(),
+      cta_label_ar: document.getElementById("ad-ctar").value.trim(),
+      cta_label_fr: document.getElementById("ad-ctfr").value.trim(),
+      link_category_id: catVal ? Number(catVal) : null,
+      sort_order: Number(document.getElementById("ad-ord").value || 0),
+      is_active: document.getElementById("ad-act").checked ? 1 : 0,
+    };
+    if (id) await AppCommon.api(`/api/admin/ads/${id}`, { method: "PUT", body });
+    else await AppCommon.api("/api/admin/ads", { method: "POST", body });
+    this.closeModal();
+    AppCommon.toast("تم حفظ الإعلان بنجاح");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  async deleteAd(id) {
+    if (!confirm(AppCommon.t("confirmDelete"))) return;
+    await AppCommon.api(`/api/admin/ads/${id}`, { method: "DELETE" });
+    AppCommon.toast("تم حذف الإعلان");
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  async moveAdOrder(id, dir) {
+    const idx = this.ads.findIndex((a) => a.id === id);
+    const swapIdx = idx + dir;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= this.ads.length) return;
+    const reordered = [...this.ads];
+    const [item] = reordered.splice(idx, 1);
+    reordered.splice(swapIdx, 0, item);
+    await Promise.all(
+      reordered.map((ad, i) =>
+        AppCommon.api(`/api/admin/ads/${ad.id}`, {
+          method: "PUT",
+          body: {
+            title_ar: ad.title_ar,
+            title_fr: ad.title_fr,
+            subtitle_ar: ad.subtitle_ar || "",
+            subtitle_fr: ad.subtitle_fr || "",
+            badge_ar: ad.badge_ar || "",
+            badge_fr: ad.badge_fr || "",
+            image_url: ad.image_url || "",
+            cta_label_ar: ad.cta_label_ar || "",
+            cta_label_fr: ad.cta_label_fr || "",
+            link_category_id: ad.link_category_id || null,
+            is_active: ad.is_active ? 1 : 0,
+            sort_order: i + 1,
+          },
+        })
+      )
+    );
+    await this.loadAll();
+    this.renderTab();
+  },
+
+  previewAd(id) {
+    const ad = this.ads.find((a) => a.id === id);
+    if (!ad) return;
+    this.openModal(AppCommon.renderPopupAd(ad, this.settings, "AdminApp.closeModal()"));
+  },
+
   viewBranding() {
     const s = this.settings;
     const fonts = ["Cairo", "Tajawal", "Almarai", "Readex Pro", "Changa", "Segoe UI"];
@@ -856,7 +1098,7 @@ const AdminApp = {
                 <label>نوع الخلفية</label>
                 <select id="br-bgmode" onchange="AdminApp.toggleBgModeInputs();AdminApp.updateBgPreview();">
                   <option value="color" ${bgMode === "color" ? "selected" : ""}>🎨 لون أو تدرج لوني</option>
-                  <option value="image" ${bgMode === "image" ? "selected" : ""}>🖼️ صورة ثابتة</option>
+                  <option value="image" ${bgMode === "image" ? "selected" : ""}>🖼️ صورة خلفية ثابتة</option>
                   <option value="slideshow" ${bgMode === "slideshow" ? "selected" : ""}>🎞️ مجموعة صور متغيرة تلقائياً</option>
                 </select>
               </div>
@@ -1004,6 +1246,7 @@ const AdminApp = {
     else if (this.tab === "products") box.innerHTML = this.viewProducts();
     else if (this.tab === "categories") box.innerHTML = this.viewCategories();
     else if (this.tab === "banners") box.innerHTML = this.viewBanners();
+    else if (this.tab === "ads") box.innerHTML = this.viewAds();
     else if (this.tab === "branding") {
       box.innerHTML = this.viewBranding();
       this.toggleBgModeInputs();
@@ -1185,10 +1428,11 @@ const AdminApp = {
     return `
       <div class="section-head" style="margin-top:0;">
         <h2 style="margin:0;">👥 ${AppCommon.t("customers")} (${this.customers.length})</h2>
+        <button class="btn btn-primary" onclick="AdminApp.openCustomerModal()">+ إضافة عميل</button>
       </div>
       <div class="data-table-wrap">
         <table>
-          <thead><tr><th>الاسم</th><th>البريد</th><th>الهاتف</th><th>الدور</th><th>الطلبات</th><th>الإنفاق</th><th>الحالة</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>البريد</th><th>الهاتف</th><th>العنوان</th><th>الدور</th><th>الطلبات</th><th>الإنفاق</th><th>إجراءات</th></tr></thead>
           <tbody>
             ${this.customers
               .map(
@@ -1197,14 +1441,22 @@ const AdminApp = {
                 <td><strong>${c.name}</strong></td>
                 <td>${c.email}</td>
                 <td>${c.phone || "-"}</td>
+                <td><small style="color:var(--muted);">${c.address || "-"}</small></td>
                 <td>${c.role}</td>
-                <td>${c.orders_count}</td>
+                <td>
+                  <span style="display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:3px 11px;border-radius:999px;background:var(--primary-soft);color:var(--primary-dark);font-size:1.25rem;font-weight:900;">
+                    ${c.orders_count ?? 0}
+                  </span>
+                </td>
                 <td>${AppCommon.formatPrice(c.total_spent, this.settings)}</td>
                 <td>
                   ${
                     c.role === "admin"
                       ? "🔒 Admin"
-                      : `<button class="btn btn-sm ${c.is_active ? "btn-soft" : "btn-danger"}" onclick="AdminApp.toggleCustomer(${c.id})">${c.is_active ? "✅ نشط" : "⛔ معطل"}</button>`
+                      : `<div style="display:flex;gap:6px;flex-wrap:wrap;">
+                           <button class="btn btn-sm ${c.is_active ? "btn-soft" : "btn-danger"}" onclick="AdminApp.toggleCustomer(${c.id})">${c.is_active ? "✅ نشط" : "⛔ معطل"}</button>
+                           <button class="btn btn-sm btn-danger" onclick="AdminApp.deleteCustomer(${c.id})" title="حذف العميل">🗑️</button>
+                         </div>`
                   }
                 </td>
               </tr>`
@@ -1214,6 +1466,61 @@ const AdminApp = {
         </table>
       </div>
     `;
+  },
+
+  openCustomerModal() {
+    this.openModal(`
+      <h3 style="margin-top:0;">👤 إضافة عميل جديد</h3>
+      <form onsubmit="AdminApp.saveCustomer(event)">
+        <div class="form-grid">
+          <div class="form-group"><label>الاسم الكامل</label><input id="cu-name" required minlength="2" /></div>
+          <div class="form-group"><label>البريد الإلكتروني</label><input id="cu-email" type="email" required /></div>
+        </div>
+        <div class="form-grid">
+          <div class="form-group"><label>رقم الهاتف</label><input id="cu-phone" placeholder="مثال: 20123456" /></div>
+          <div class="form-group"><label>كلمة المرور</label><input id="cu-pass" type="password" required minlength="4" /></div>
+        </div>
+        <div class="form-group"><label>العنوان</label><input id="cu-addr" placeholder="العنوان بالتفصيل" /></div>
+        <label style="display:block;margin-bottom:14px;"><input id="cu-act" type="checkbox" checked /> حساب نشط</label>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-primary" type="submit">${AppCommon.t("save")}</button>
+          <button class="btn" type="button" onclick="AdminApp.closeModal()">${AppCommon.t("cancel")}</button>
+        </div>
+      </form>
+    `);
+  },
+
+  async saveCustomer(e) {
+    e.preventDefault();
+    try {
+      const body = {
+        name: document.getElementById("cu-name").value.trim(),
+        email: document.getElementById("cu-email").value.trim(),
+        phone: document.getElementById("cu-phone").value.trim(),
+        password: document.getElementById("cu-pass").value,
+        address: document.getElementById("cu-addr").value.trim(),
+        is_active: document.getElementById("cu-act").checked ? 1 : 0,
+      };
+      await AppCommon.api("/api/admin/customers", { method: "POST", body });
+      this.closeModal();
+      AppCommon.toast("تمت إضافة العميل بنجاح");
+      await this.loadAll();
+      this.renderTab();
+    } catch (err) {
+      AppCommon.toast(err.message, "error");
+    }
+  },
+
+  async deleteCustomer(id) {
+    if (!confirm(AppCommon.t("confirmDelete"))) return;
+    try {
+      await AppCommon.api(`/api/admin/customers/${id}`, { method: "DELETE" });
+      AppCommon.toast("تم حذف العميل");
+      await this.loadAll();
+      this.renderTab();
+    } catch (err) {
+      AppCommon.toast(err.message, "error");
+    }
   },
 
   async toggleCustomer(id) {
