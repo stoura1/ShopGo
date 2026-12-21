@@ -10,6 +10,15 @@ class RegisterRequest(BaseModel):
     address: str = ""
 
 
+class AdminCustomerCreateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=100)
+    email: str = Field(..., min_length=4, max_length=120)
+    password: str = Field(..., min_length=4, max_length=100)
+    phone: str = ""
+    address: str = ""
+    is_active: int = Field(default=1, ge=0, le=1)
+
+
 class LoginRequest(BaseModel):
     email: str
     password: str
@@ -73,6 +82,8 @@ class StoreSettingsUpdate(BaseModel):
     bg_slideshow_seconds: Optional[int] = Field(default=None, ge=2, le=60)
     bg_overlay_opacity: Optional[float] = Field(default=None, ge=0.0, le=0.95)
     mobile_nav_config: Optional[str] = None
+    popup_ads_enabled: Optional[int] = Field(default=None, ge=0, le=1)
+    popup_ads_interval_seconds: Optional[int] = Field(default=None, ge=3, le=600)
 
 
 class DeliveryZoneUpdate(BaseModel):
@@ -101,6 +112,21 @@ class BannerPayload(BaseModel):
     badge_fr: str = ""
     image_url: str = ""
     bg_gradient: str = "linear-gradient(135deg, #14532d 0%, #16a34a 55%, #4ade80 100%)"
+    link_category_id: Optional[int] = None
+    is_active: int = 1
+    sort_order: int = 0
+
+
+class PopupAdPayload(BaseModel):
+    title_ar: str = Field(..., min_length=1)
+    title_fr: str = Field(..., min_length=1)
+    subtitle_ar: str = ""
+    subtitle_fr: str = ""
+    badge_ar: str = ""
+    badge_fr: str = ""
+    image_url: str = ""
+    cta_label_ar: str = ""
+    cta_label_fr: str = ""
     link_category_id: Optional[int] = None
     is_active: int = 1
     sort_order: int = 0

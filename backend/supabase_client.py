@@ -224,6 +224,17 @@ def sb_auth_update_metadata(auth_user_id: str, user_metadata: Dict[str, Any]) ->
     )
 
 
+def sb_auth_delete_user(auth_user_id: str) -> None:
+    """Delete a user from Supabase Auth if present."""
+    if not auth_user_id:
+        return
+    requests.delete(
+        f"{_base_url()}/auth/v1/admin/users/{auth_user_id}",
+        headers=_headers(),
+        timeout=15,
+    )
+
+
 def normalize_bool_fields(row: Optional[Dict[str, Any]], fields: tuple) -> Optional[Dict[str, Any]]:
     """Convert boolean DB columns to 0/1 ints for legacy web/Flutter/test compatibility."""
     if not row:
@@ -241,6 +252,7 @@ SETTINGS_BOOL_FIELDS = (
     "enable_gps_location",
     "enable_distance_pricing",
     "enable_phone_confirmation",
+    "popup_ads_enabled",
 )
 PRODUCT_BOOL_FIELDS = ("is_featured", "is_active")
 ORDER_BOOL_FIELDS = ("phone_confirmed",)
