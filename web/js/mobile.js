@@ -98,8 +98,10 @@ const MobileApp = {
       ads: this.ads,
       settings: this.settings,
       isModalOpen: () => document.getElementById("m-modal")?.classList.contains("open"),
-      openModal: (html) => {
-        document.getElementById("m-modal-body").innerHTML = html;
+      openModal: (html, opts = {}) => {
+        const card = document.getElementById("m-modal-body");
+        AppCommon.applyModalCardMode(card, opts);
+        card.innerHTML = html;
         document.getElementById("m-modal").classList.add("open");
       },
       closeModal: () => this.closeModal(),
@@ -1117,6 +1119,7 @@ const MobileApp = {
   },
 
   closeModal() {
+    AppCommon.applyModalCardMode(document.getElementById("m-modal-body"), {});
     document.getElementById("m-modal").classList.remove("open");
   },
 };

@@ -164,7 +164,7 @@ const StoreApp = {
       ads: this.ads,
       settings: this.settings,
       isModalOpen: () => document.getElementById("app-modal")?.classList.contains("open"),
-      openModal: (html) => this.openModal(html),
+      openModal: (html, opts) => this.openModal(html, opts),
       closeModal: () => this.closeModal(),
       appVar: "StoreApp",
     });
@@ -756,12 +756,15 @@ const StoreApp = {
     document.getElementById("cart-drawer").classList.toggle("open", open);
   },
 
-  openModal(html) {
-    document.getElementById("app-modal-body").innerHTML = html;
+  openModal(html, opts = {}) {
+    const card = document.getElementById("app-modal-body");
+    AppCommon.applyModalCardMode(card, opts);
+    card.innerHTML = html;
     document.getElementById("app-modal").classList.add("open");
   },
 
   closeModal() {
+    AppCommon.applyModalCardMode(document.getElementById("app-modal-body"), {});
     document.getElementById("app-modal").classList.remove("open");
   },
 
