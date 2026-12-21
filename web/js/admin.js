@@ -771,6 +771,15 @@ const AdminApp = {
     const s = this.settings || {};
     const enabled = Number(s.popup_ads_enabled ?? 1) === 1;
     const intervalSec = Number(s.popup_ads_interval_seconds || 30);
+    const adWidth = Number(s.popup_ads_max_width || 860);
+    const adImgHeight = Number(s.popup_ads_image_height || 440);
+    const presetVal = adWidth === 580 && adImgHeight === 300
+      ? "medium"
+      : adWidth === 860 && adImgHeight === 440
+      ? "large"
+      : adWidth === 1080 && adImgHeight === 560
+      ? "xlarge"
+      : "custom";
     const totalViews = this.ads.reduce((acc, a) => acc + Number(a.views_count || 0), 0);
     return `
       <div class="section-head" style="margin-top:0;">
@@ -782,17 +791,36 @@ const AdminApp = {
       </div>
 
       <div class="kpi-card" style="margin-bottom:16px;">
-        <h4 style="margin-top:0;">⏱️ توقيت وظهور النافذة الإشهارية المنبثقة</h4>
-        <form onsubmit="AdminApp.saveAdsTiming(event)" style="display:flex;flex-wrap:wrap;gap:14px;align-items:end;">
-          <label style="display:flex;align-items:center;gap:8px;font-weight:700;padding:8px 0;">
-            <input id="ads-enabled" type="checkbox" ${enabled ? "checked" : ""} />
-            تفعيل الإشهارات المنبثقة تلقائياً
-          </label>
-          <div class="form-group" style="margin:0;min-width:210px;">
-            <label>المدة بين كل ظهور وآخر (بالثواني)</label>
-            <input id="ads-interval" type="number" min="3" max="600" value="${intervalSec}" required />
+        <h4 style="margin-top:0;">⏱️ توقيت وحجم النافذة الإشهارية المنبثقة</h4>
+        <form onsubmit="AdminApp.saveAdsTiming(event)">
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:end;">
+            <label style="display:flex;align-items:center;gap:8px;font-weight:700;padding:8px 0;">
+              <input id="ads-enabled" type="checkbox" ${enabled ? "checked" : ""} />
+              تفعيل الإشهارات المنبثقة تلقائياً
+            </label>
+            <div class="form-group" style="margin:0;min-width:190px;">
+              <label>المدة بين كل ظهور وآخر (بالثواني)</label>
+              <input id="ads-interval" type="number" min="3" max="600" value="${intervalSec}" required />
+            </div>
+            <div class="form-group" style="margin:0;min-width:190px;">
+              <label>حجم مربع الإعلان</label>
+              <select id="ads-size-preset" onchange="AdminApp.applyAdSizePreset(this.value)">
+                <option value="medium" ${presetVal === "medium" ? "selected" : ""}>متوسط (580 × 300)</option>
+                <option value="large" ${presetVal === "large" ? "selected" : ""}>كبير (860 × 440)</option>
+                <option value="xlarge" ${presetVal === "xlarge" ? "selected" : ""}>ضخم جداً (1080 × 560)</option>
+                <option value="custom" ${presetVal === "custom" ? "selected" : ""}>مخصص</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;min-width:165px;">
+              <label>العرض الأقصى (بكسل px)</label>
+              <input id="ads-width" type="number" min="360" max="1400" value="${adWidth}" oninput="document.getElementById('ads-size-preset').value='custom'" required />
+            </div>
+            <div class="form-group" style="margin:0;min-width:175px;">
+              <label>ارتفاع الصورة (بكسل px)</label>
+              <input id="ads-height" type="number" min="160" max="800" value="${adImgHeight}" oninput="document.getElementById('ads-size-preset').value='custom'" required />
+            </div>
+            <button class="btn btn-primary" type="submit">💾 حفظ التوقيت والحجم</button>
           </div>
-          <button class="btn btn-primary" type="submit">💾 حفظ التوقيت</button>
         </form>
       </div>
 
@@ -868,14 +896,28 @@ const AdminApp = {
     `;
   },
 
+  applyAdSizePreset(val) {
+    const presets = {
+      medium: [580, 300],
+      large: [860, 440],
+      xlarge: [1080, 560],
+    };
+    const p = presets[val];
+    if (!p) return;
+    document.getElementById("ads-width").value = p[0];
+    document.getElementById("ads-height").value = p[1];
+  },
+
   async saveAdsTiming(e) {
     e.preventDefault();
     const body = {
       popup_ads_enabled: document.getElementById("ads-enabled").checked ? 1 : 0,
       popup_ads_interval_seconds: Number(document.getElementById("ads-interval").value || 30),
+      popup_ads_max_width: Number(document.getElementById("ads-width").value || 860),
+      popup_ads_image_height: Number(document.getElementById("ads-height").value || 440),
     };
     await AppCommon.api("/api/admin/store/settings", { method: "PUT", body });
-    AppCommon.toast("تم حفظ توقيت الإشهارات");
+    AppCommon.toast("تم حفظ توقيت وحجم الإشهارات");
     await this.loadAll();
     this.renderTab();
   },
@@ -883,6 +925,7 @@ const AdminApp = {
   openAdModal(id = null) {
     const ad = id ? this.ads.find((x) => x.id === id) : null;
     const nextOrder = this.ads.length ? Math.max(...this.ads.map((x) => Number(x.sort_order || 0))) + 1 : 1;
+    const curBadgeAr = ad && ad.badge_ar && ad.badge_ar !== "إعلان مميز" ? ad.badge_ar : "";
     this.openModal(`
       <h3 style="margin-top:0;">${ad ? "✏️ تعديل الإعلان المنبثق" : "📢 إضافة إعلان منبثق"}</h3>
       <form onsubmit="AdminApp.saveAd(event, ${ad ? ad.id : "null"})">
@@ -895,8 +938,8 @@ const AdminApp = {
           <div class="form-group"><label>Description (FR)</label><input id="ad-sfr" value="${ad ? ad.subtitle_fr : ""}" /></div>
         </div>
         <div class="form-grid">
-          <div class="form-group"><label>الشارة العلوية (عربي)</label><input id="ad-bar" value="${ad ? ad.badge_ar : "إعلان مميز"}" /></div>
-          <div class="form-group"><label>Badge (FR)</label><input id="ad-bfr" value="${ad ? ad.badge_fr : "Promo"}" /></div>
+          <div class="form-group"><label>الشارة العلوية (اختياري)</label><input id="ad-bar" value="${curBadgeAr}" placeholder="اختياري — اتركه فارغاً" /></div>
+          <div class="form-group"><label>Badge (FR - Optionnel)</label><input id="ad-bfr" value="${ad ? ad.badge_fr : ""}" placeholder="Optionnel" /></div>
         </div>
         <div class="form-group">
           <label>صورة الإعلان</label>
@@ -1000,7 +1043,15 @@ const AdminApp = {
   previewAd(id) {
     const ad = this.ads.find((a) => a.id === id);
     if (!ad) return;
-    this.openModal(AppCommon.renderPopupAd(ad, this.settings, "AdminApp.closeModal()"));
+    const previewSettings = {
+      ...(this.settings || {}),
+      popup_ads_max_width: Number(document.getElementById("ads-width")?.value || this.settings?.popup_ads_max_width || 860),
+      popup_ads_image_height: Number(document.getElementById("ads-height")?.value || this.settings?.popup_ads_image_height || 440),
+    };
+    this.openModal(AppCommon.renderPopupAd(ad, previewSettings, "AdminApp.closeModal()"), {
+      isAd: true,
+      width: previewSettings.popup_ads_max_width,
+    });
   },
 
   viewBranding() {
@@ -1600,11 +1651,14 @@ const AdminApp = {
     this.renderTab();
   },
 
-  openModal(html) {
-    document.getElementById("admin-modal-body").innerHTML = html;
+  openModal(html, opts = {}) {
+    const card = document.getElementById("admin-modal-body");
+    AppCommon.applyModalCardMode(card, opts);
+    card.innerHTML = html;
     document.getElementById("admin-modal").classList.add("open");
   },
   closeModal() {
+    AppCommon.applyModalCardMode(document.getElementById("admin-modal-body"), {});
     document.getElementById("admin-modal").classList.remove("open");
   },
 };
